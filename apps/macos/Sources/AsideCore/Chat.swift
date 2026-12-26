@@ -35,6 +35,8 @@ public final class Chat: ObservableObject {
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
     private var startedAt = Date.now
+    /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
+    private var needsReminder = false
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
 
@@ -60,6 +62,7 @@ public final class Chat: ObservableObject {
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
 
+        let reminder = needsReminder ? Self.reminder(of: turns) : ""
         turns.append(Turn(question: question))
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
@@ -67,7 +70,8 @@ public final class Chat: ObservableObject {
         }
         isAnswering = true
         unfinished += 1
-        process.ask(question)
+        process.ask(reminder + question)
+        needsReminder = false
     }
 
     /// Asks the last question again after a problem.
@@ -102,6 +106,7 @@ public final class Chat: ObservableObject {
 
     private func start() {
         guard let executable = findClaude() else { return }
+        needsReminder = !turns.isEmpty
         startedAt = .now
         process = try? ClaudeProcess(
             executable: executable,
@@ -109,6 +114,20 @@ public final class Chat: ObservableObject {
             onEvent: { [weak self] in self?.handle($1, from: $0) },
             onExit: { [weak self] in self?.handleExit(of: $0) }
         )
+    }
+
+    /// The answered turns as text, newest kept first if the chat is too long to send again.
+    static func reminder(of turns: [Turn], limit: Int = 100_000) -> String {
+        var parts: [String] = []
+        var count = 0
+        for turn in turns.reversed() where !turn.answer.isEmpty {
+            let part = "User: \(turn.question)\n\nYou: \(turn.answer)"
+            count += part.count
+            if count > limit { break }
+            parts.insert(part, at: 0)
+        }
+        guard !parts.isEmpty else { return "" }
+        return "This is our chat so far:\n\n<chat>\n\(parts.joined(separator: "\n\n"))\n</chat>\n\nMy next message:\n\n"
     }
 
     private func handle(_ event: ClaudeEvent, from sender: ClaudeProcess) {
