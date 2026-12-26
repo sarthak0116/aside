@@ -15,7 +15,8 @@ final class BoxPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        // The window shadow outlines the square frame, which shows as a black line around the curved glass.
+        hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = true
