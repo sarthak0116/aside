@@ -1,5 +1,6 @@
 import AppKit
 import AsideCore
+import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let chat = Chat()
@@ -47,6 +48,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = makeStatusMenu()
     }
 
+    @objc private func toggleStartAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            NSApp.activate()
+            NSAlert(error: error).runModal()
+        }
+        statusItem.menu = makeStatusMenu()
+    }
+
     private func showShortcutProblem(_ shortcut: Shortcut) {
         let alert = NSAlert()
         alert.messageText = "\(shortcut.title) can't be used"
@@ -63,6 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
+        let login = menu.addItem(withTitle: "Start at Login", action: #selector(toggleStartAtLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         return menu

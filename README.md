@@ -2,7 +2,7 @@
 
 A small floating box for macOS. Press a shortcut, ask Claude a question, and read the answer in the same box. The main Claude window never opens.
 
-**Status:** in development. Not ready to use yet.
+**Status:** early version for macOS.
 
 ## How it works
 
@@ -14,5 +14,26 @@ Aside runs the `claude` command-line tool in the background and shows the answer
 - [Claude Code](https://code.claude.com), installed and logged in
 
 Windows and Linux versions are planned.
+
+## Install
+
+You need Swift 6.2 or later. Full Xcode is not required.
+
+```sh
+apps/macos/scripts/build-app.sh --install
+open /Applications/Aside.app
+```
+
+## Use
+
+| Keys | Action |
+|---|---|
+| Option+Shift+Space | Open or hide the box |
+| Enter | Send |
+| Shift+Enter | New line |
+| Cmd+N | New chat |
+| Esc | Hide the box |
+
+The menu bar icon has options to change the shortcut and start Aside at login.
 
 Aside is an unofficial project and is not affiliated with Anthropic.
