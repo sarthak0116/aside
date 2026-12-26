@@ -33,6 +33,7 @@ open /Applications/Aside.app
 | Shift+Enter | New line |
 | Cmd+N | New chat |
 | Esc | Hide the box |
+| Up Arrow in an empty box | Edit the last question |
 
 The menu bar icon has options to change the shortcut and start Aside at login.
 
