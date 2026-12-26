@@ -27,29 +27,38 @@ final class ReadingPosition: ObservableObject {
         isFollowing = false
         // Keep the last line in view, so the reader does not lose their place.
         let next = min(visible.minY + visible.height - 32, contentHeight - visible.height)
-        withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(y: next) }
+        withAnimation(Motion.isReduced ? nil : Motion.moving) { position.scrollTo(y: next) }
     }
 
     private func follow() {
-        updateMore()
-        guard isFollowing, !isScrollPending else { return }
+        guard !isScrollPending else { return }
         isScrollPending = true
         // Several sizes change in one layout pass. Scrolling more than once during it can hang SwiftUI,
         // so scroll once after it.
         DispatchQueue.main.async { [weak self] in
             self?.isScrollPending = false
             self?.scrollToTarget()
+            self?.updateMore()
         }
     }
 
     private func scrollToTarget() {
         guard isFollowing, visible.height > 0 else { return }
-        let target = Self.target(turnTop: turnTop, contentHeight: contentHeight, visibleHeight: visible.height)
-        if abs(target - visible.minY) > 0.5 { position.scrollTo(y: target) }
+        let change = target - visible.minY
+        guard abs(change) > 0.5 else { return }
+        withAnimation(Motion.isReduced || !Motion.isLarge(change) ? nil : Motion.moving) { position.scrollTo(y: target) }
+    }
+
+    private var target: CGFloat {
+        Self.target(turnTop: turnTop, contentHeight: contentHeight, visibleHeight: visible.height)
     }
 
     private func updateMore() {
-        let hasMore = contentHeight - visible.maxY > 8 && visible.height > 0
+        // During a layout pass the sizes do not match each other yet, which would show the button for a moment.
+        guard !isScrollPending else { return }
+        // While the chat scrolls to a new question, what counts is where it will stop.
+        let bottom = isFollowing ? max(visible.maxY, target + visible.height) : visible.maxY
+        let hasMore = contentHeight - bottom > 8 && visible.height > 0
         if hasMore != hasMoreBelow { hasMoreBelow = hasMore }
     }
 

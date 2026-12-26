@@ -10,6 +10,7 @@ struct TurnView: View {
     let status: String?
     let textSize: Double
     let isFinished: Bool
+    let flight: Flight
     let copier: Copier
     let onRetry: () -> Void
 
@@ -18,9 +19,10 @@ struct TurnView: View {
             Text(turn.question)
                 .accessibilityLabel("You asked: \(turn.question)")
                 .font(.system(size: textSize))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(Color(nsColor: .labelColor).opacity(0.12), in: .rect(cornerRadius: 15))
+                .padding(.horizontal, Flight.bubblePadding.width)
+                .padding(.vertical, Flight.bubblePadding.height)
+                .background(Color(nsColor: .labelColor).opacity(0.12 * flight.progress), in: .rect(cornerRadius: 15))
+                .modifier(flight)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, 80)
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
@@ -33,6 +35,8 @@ struct TurnView: View {
             }
             if let status {
                 Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
+                    .opacity(flight.progress)
+                    .followsFlight(flight)
             }
             if isFinished, !turn.answer.isEmpty {
                 CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
@@ -41,6 +45,8 @@ struct TurnView: View {
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, onRetry: onRetry)
+                    .opacity(flight.progress)
+                    .followsFlight(flight)
             }
         }
         .textSelection(.enabled)

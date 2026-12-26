@@ -9,6 +9,11 @@ final class BoxController {
     private let typewriter = Typewriter()
     private let panel: BoxPanel
     private let announcer: Announcer
+    private var glide = Glide()
+    /// Runs only while the height glides.
+    private var frames: CADisplayLink?
+    /// The input when the height last changed.
+    private var lastDraft = ""
 
     init(chat: Chat) {
         self.chat = chat
@@ -75,10 +80,38 @@ final class BoxController {
         ))
     }
 
-    /// Keeps the top edge still, so the box grows downwards, unless that would run off the screen.
     private func resize(to height: CGFloat) {
+        let change = height - glide.target
+        guard height > 0, change != 0 else { return }
+        let shown = typewriter.shownCount
+        let isAnswerTyped = shown > 0 && (chat.isAnswering || shown < chat.turns.last?.answer.count ?? 0)
+        let isTyping = isAnswerTyped || (state.draft != lastDraft && !state.draft.isEmpty)
+        lastDraft = state.draft
+
+        let screen = panel.screen ?? NSScreen.main
+        let glides = panel.isVisible && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
+        glide.move(to: height, at: CACurrentMediaTime(), glides: glides)
+        if glides, frames == nil {
+            frames = screen?.displayLink(target: self, selector: #selector(showFrame))
+            // Common mode keeps the box moving while the user scrolls.
+            frames?.add(to: .main, forMode: .common)
+        }
+        showFrame()
+    }
+
+    @objc private func showFrame() {
+        let now = CACurrentMediaTime()
+        setHeight(glide.height(at: now))
+        if !glide.isMoving(at: now) {
+            frames?.invalidate()
+            frames = nil
+        }
+    }
+
+    /// Keeps the top edge still, so the box grows downwards, unless that would run off the screen.
+    private func setHeight(_ height: CGFloat) {
         var frame = panel.frame
-        guard height > 0, height != frame.height else { return }
+        guard height != frame.height else { return }
         frame.origin.y = frame.maxY - height
         frame.size.height = height
         if let area = panel.screen?.visibleFrame, frame.minY < area.minY, height <= area.height {

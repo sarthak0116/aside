@@ -9,17 +9,30 @@ final class BoxState: ObservableObject {
     @Published var textSize = 13.0
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
+    @Published var composerHeight: CGFloat = 0
     let reader = ReadingPosition()
     let copier = Copier()
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onHeightChange: (CGFloat) -> Void = { _ in }
+    /// Where the text in the input starts.
+    var inputOrigin = CGPoint.zero
+    @Published private(set) var flight = Flight()
 
-    func submit(to chat: Chat) {
+    func submit(to chat: Chat, reduceMotion: Bool = Motion.isReduced) {
         guard !chat.isAnswering else { return }
+        let lastID = chat.turns.last?.id
         chat.send(draft)
         draft = ""
         hint = nil
+        if chat.turns.last?.id != lastID, !reduceMotion {
+            flight = Flight(progress: 0, start: inputOrigin, startScale: (textSize + 1) / textSize)
+        }
+    }
+
+    /// Lets the new question fly once it is on screen at its starting point.
+    func startFlight() {
+        if flight.progress == 0 { withAnimation(Motion.moving) { flight.progress = 1 } }
     }
 }
 
@@ -27,6 +40,7 @@ struct BoxView: View {
     static let width: CGFloat = 520
     private static let maxConversationHeight: CGFloat = 320
     private static let conversationSpace = "conversation"
+    static let space = "box"
 
     @ObservedObject var chat: Chat
     @ObservedObject var state: BoxState
@@ -40,16 +54,32 @@ struct BoxView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !chat.turns.isEmpty {
-                conversation
-                Color(nsColor: .separatorColor).frame(height: 1)
+            ZStack {
+                if !chat.turns.isEmpty {
+                    // New Chat fades the old one out. The first question brings its own animation.
+                    conversation.transition(.asymmetric(insertion: .identity, removal: .appearing))
+                }
             }
-            composer
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+            // An old chat must not show behind the input that glides up over it.
+            .clipShape(Rectangle().inset(by: chat.turns.isEmpty ? 0 : -state.composerHeight))
+            VStack(spacing: 0) {
+                if !chat.turns.isEmpty {
+                    Color(nsColor: .separatorColor).frame(height: 1)
+                        // The line is new with the first question, which starts on top of it.
+                        .opacity(chat.turns.count == 1 ? state.flight.progress : 1)
+                        .followsFlight(state.flight)
+                }
+                composer
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.composerHeight = $0 }
         }
         .frame(width: Self.width)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.onHeightChange($0) }
-        .frame(maxHeight: .infinity, alignment: .top)
+        // The input stays on the bottom edge while the height glides, and the chat fills the rest.
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .onChange(of: fullHeight, initial: true) { state.onHeightChange($1) }
+        .onChange(of: chat.turns.isEmpty) { if $1 { state.conversationHeight = 0 } }
         // Clear glass over a busy screen makes text hard to read.
         .background {
             GeometryReader { box in
@@ -59,7 +89,11 @@ struct BoxView: View {
         }
         .onChange(of: state.openCount) { isInputFocused = true }
         .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
-        .onChange(of: chat.turns.last?.id) { reader.startTurn() }
+        .onChange(of: chat.turns.last?.id) {
+            reader.startTurn()
+            state.startFlight()
+        }
+        .coordinateSpace(.named(Self.space))
         .environment(\.openURL, OpenURLAction { url in
             // Answers can contain any link. Only open web pages.
             ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
@@ -68,6 +102,13 @@ struct BoxView: View {
 
     private var tint: Double {
         contrast == .increased || reduceTransparency ? max(state.glassTint, 0.85) : state.glassTint
+    }
+
+    private var visibleConversationHeight: CGFloat { min(state.conversationHeight, Self.maxConversationHeight) }
+
+    /// The height the box needs. It is not measured from the box itself, which can still be gliding there.
+    private var fullHeight: CGFloat {
+        state.composerHeight + (chat.turns.isEmpty ? 0 : visibleConversationHeight)
     }
 
     private var conversation: some View {
@@ -80,6 +121,7 @@ struct BoxView: View {
                         status: status(of: turn),
                         textSize: state.textSize,
                         isFinished: turn.id != chat.turns.last?.id || !chat.isAnswering,
+                        flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),
                         copier: state.copier,
                         onRetry: chat.retry
                     )
@@ -96,18 +138,21 @@ struct BoxView: View {
                 reader.contentHeight = $0
             }
         }
-        .frame(height: min(state.conversationHeight, Self.maxConversationHeight))
+        .frame(height: visibleConversationHeight)
         .scrollBounceBehavior(.basedOnSize)
+        .modifier(FlightRoom(animatableData: state.flight.progress))
         .scrollPosition($reader.position)
         .onScrollGeometryChange(for: CGRect.self, of: \.visibleRect) { reader.visible = $1 }
         .onScrollPhaseChange { if $1 == .interacting { reader.userScrolled() } }
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .mask {
             VStack(spacing: 0) {
                 Color.black
                 // Fades the last lines, so the button below stays readable.
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: reader.hasMoreBelow ? 48 : 0)
+                LinearGradient(colors: [.black, reader.hasMoreBelow ? .clear : .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 48)
             }
+            .modifier(MaskRoom(animatableData: state.flight.progress, height: state.composerHeight))
         }
         .overlay(alignment: .bottom) {
             if reader.hasMoreBelow { moreButton }
@@ -150,6 +195,9 @@ struct BoxView: View {
                 .font(.system(size: state.textSize + 1))
                 .lineLimit(1...5)
                 .focused($isInputFocused)
+                .modifier(PromptFade(animatableData: state.flight.progress, isEmpty: state.draft.isEmpty))
+                .followsFlight(state.flight)
+                .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .named(Self.space)).origin }) { state.inputOrigin = $0 }
             if !chat.turns.isEmpty { newChatButton }
             modelPicker
             sendButton

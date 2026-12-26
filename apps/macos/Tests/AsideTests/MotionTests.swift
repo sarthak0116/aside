@@ -1,6 +1,39 @@
 import AppKit
+import AsideCore
 import Testing
 @testable import Aside
+
+struct GlideTests {
+    @Test func movesFromTheOldHeightToTheNewOne() {
+        var glide = Glide()
+        glide.move(to: 44, at: 0, glides: false)
+        #expect(glide.height(at: 0) == 44)
+        glide.move(to: 144, at: 10, glides: true)
+        #expect(glide.height(at: 10) == 44)
+        #expect((45..<144).contains(glide.height(at: 10 + Motion.move / 2)))
+        #expect(glide.isMoving(at: 10 + Motion.move / 2))
+        #expect(glide.height(at: 11) == 144)
+        #expect(!glide.isMoving(at: 11))
+    }
+
+    @Test func showsATypedLineAtOnceDuringAGlide() {
+        var glide = Glide()
+        glide.move(to: 100, at: 0, glides: true)
+        let time = Motion.move / 2, before = glide.height(at: time)
+        glide.move(to: 119, at: time, glides: false)
+        #expect(glide.height(at: time) == before + 19)
+        #expect(glide.height(at: Motion.move) == 119)
+    }
+
+    @Test func turnsAroundWithoutAJump() {
+        var glide = Glide()
+        glide.move(to: 300, at: 0, glides: true)
+        let time = Motion.move / 3, before = glide.height(at: time)
+        glide.move(to: 44, at: time, glides: true)
+        #expect(glide.height(at: time) == before)
+        #expect(glide.height(at: time + Motion.move) == 44)
+    }
+}
 
 @MainActor
 struct OpeningTests {
@@ -46,5 +79,27 @@ struct OpeningTests {
         let opening = try #require(panel.contentView?.layer?.animation(forKey: "opening") as? CAAnimationGroup)
         let keyPaths = opening.animations?.compactMap { ($0 as? CAPropertyAnimation)?.keyPath }
         #expect(keyPaths == (reduceMotion ? ["opacity"] : ["opacity", "transform"]))
+    }
+}
+
+@MainActor
+struct SendingTests {
+    @Test(arguments: [false, true]) func clearsTheInputAtOnce(reduceMotion: Bool) {
+        let chat = Chat(findClaude: { nil }), state = BoxState()
+        state.draft = "hello"
+        state.submit(to: chat, reduceMotion: reduceMotion)
+        #expect(state.draft.isEmpty)
+        #expect(chat.turns.map(\.question) == ["hello"])
+        // At 0 the question starts at the input. At 1 it is already in the chat.
+        #expect(state.flight.progress == (reduceMotion ? 1 : 0))
+        state.startFlight()
+        #expect(state.flight.progress == 1)
+    }
+
+    @Test func nothingFliesWithoutAQuestion() {
+        let state = BoxState()
+        state.draft = " "
+        state.submit(to: Chat(findClaude: { nil }), reduceMotion: false)
+        #expect(state.flight.progress == 1)
     }
 }
