@@ -9,6 +9,8 @@ struct TurnView: View {
     let answer: String
     let status: String?
     let textSize: Double
+    let isFinished: Bool
+    let copier: Copier
     let onRetry: () -> Void
 
     var body: some View {
@@ -20,13 +22,18 @@ struct TurnView: View {
                 .background(Color(nsColor: .labelColor).opacity(0.12), in: .rect(cornerRadius: 15))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, 80)
-            ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
                 switch block {
                 case .text(let text):
                     Text(Self.format(text)).font(.system(size: textSize)).lineSpacing(3)
                 case .code(let language, let code):
-                    CodeView(language: language, code: code, textSize: textSize)
+                    CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 }
+            }
+            if isFinished, !turn.answer.isEmpty {
+                CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
+                    .padding(.vertical, -6)
+                    .help("Copy the answer (Cmd+Shift+C)")
             }
             if let status {
                 Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
@@ -53,19 +60,16 @@ private struct CodeView: View {
     let language: String
     let code: String
     let textSize: Double
+    let id: String
+    let copier: Copier
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(language).foregroundStyle(Color(nsColor: .labelColor))
                 Spacer()
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(code, forType: .string)
-                } label: {
-                    Text("Copy").foregroundStyle(Color(nsColor: .labelColor))
-                }
-                .buttonStyle(.plain)
+                CopyButton(text: code, id: id, textSize: textSize, copier: copier)
+                    .padding(.vertical, -5)
             }
             .font(.system(size: textSize - 2, weight: .medium))
             ScrollView(.horizontal) {

@@ -83,6 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if use(new) { store.update { $0.shortcut = new } }
     }
 
+    @objc private func copyLastAnswer() { box.copyLastAnswer() }
+
     @objc private func makeTextBigger() { setTextSize(store.settings.textSize + 1) }
     @objc private func makeTextSmaller() { setTextSize(store.settings.textSize - 1) }
     @objc private func resetTextSize() { setTextSize(AsideCore.Settings().textSize) }
@@ -145,6 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
         menu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        // The capital C means Cmd+Shift+C.
+        menu.addItem(withTitle: "Copy Last Answer", action: #selector(copyLastAnswer), keyEquivalent: "C").target = self
         menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let item = NSMenuItem()

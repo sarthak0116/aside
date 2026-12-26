@@ -8,6 +8,7 @@ final class BoxState: ObservableObject {
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
     let reader = ReadingPosition()
+    let copier = Copier()
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onHeightChange: (CGFloat) -> Void = { _ in }
@@ -69,6 +70,8 @@ struct BoxView: View {
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
                         textSize: state.textSize,
+                        isFinished: turn.id != chat.turns.last?.id || !chat.isAnswering,
+                        copier: state.copier,
                         onRetry: chat.retry
                     )
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(Self.conversationSpace)).minY }) {
