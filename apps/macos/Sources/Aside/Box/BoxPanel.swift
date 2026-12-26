@@ -6,7 +6,7 @@ final class BoxPanel: NSPanel {
 
     init(content: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 112),
+            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 44),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -22,7 +22,7 @@ final class BoxPanel: NSPanel {
         animationBehavior = .utilityWindow
 
         let glass = NSGlassEffectView()
-        glass.cornerRadius = 26
+        glass.cornerRadius = 20
         glass.contentView = content
         contentView = glass
     }
