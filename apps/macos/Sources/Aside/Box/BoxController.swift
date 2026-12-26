@@ -11,7 +11,7 @@ final class BoxController {
 
     init(chat: Chat) {
         self.chat = chat
-        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state, typewriter: typewriter))
+        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state, typewriter: typewriter, reader: state.reader))
         // The panel follows the content's height, so the content must not size the panel itself.
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)

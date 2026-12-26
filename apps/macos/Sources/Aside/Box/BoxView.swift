@@ -5,6 +5,7 @@ import SwiftUI
 final class BoxState: ObservableObject {
     @Published var draft = ""
     @Published var conversationHeight: CGFloat = 0
+    let reader = ReadingPosition()
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onHeightChange: (CGFloat) -> Void = { _ in }
@@ -19,10 +20,12 @@ final class BoxState: ObservableObject {
 struct BoxView: View {
     static let width: CGFloat = 520
     private static let maxConversationHeight: CGFloat = 320
+    private static let conversationSpace = "conversation"
 
     @ObservedObject var chat: Chat
     @ObservedObject var state: BoxState
     @ObservedObject var typewriter: Typewriter
+    @ObservedObject var reader: ReadingPosition
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -39,6 +42,7 @@ struct BoxView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: state.openCount) { isInputFocused = true }
         .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
+        .onChange(of: chat.turns.last?.id) { reader.startTurn() }
         .environment(\.openURL, OpenURLAction { url in
             // Answers can contain any link. Only open web pages.
             ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
@@ -55,15 +59,50 @@ struct BoxView: View {
                         status: status(of: turn),
                         onRetry: chat.retry
                     )
+                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(Self.conversationSpace)).minY }) {
+                        if turn.id == chat.turns.last?.id { reader.turnTop = $0 }
+                    }
                 }
             }
             .padding(EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.conversationHeight = $0 }
+            .coordinateSpace(.named(Self.conversationSpace))
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                state.conversationHeight = $0
+                reader.contentHeight = $0
+            }
         }
         .frame(height: min(state.conversationHeight, Self.maxConversationHeight))
-        .defaultScrollAnchor(.bottom)
         .scrollBounceBehavior(.basedOnSize)
+        .scrollPosition($reader.position)
+        .onScrollGeometryChange(for: CGRect.self, of: \.visibleRect) { reader.visible = $1 }
+        .onScrollPhaseChange { if $1 == .interacting { reader.userScrolled() } }
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                // Fades the last lines, so the button below stays readable.
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: reader.hasMoreBelow ? 48 : 0)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if reader.hasMoreBelow { moreButton }
+        }
+    }
+
+    private var moreButton: some View {
+        Button(action: reader.showMore) {
+            Label("More", systemImage: "arrow.down")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(Color(nsColor: .windowBackgroundColor), in: .capsule)
+                .overlay(Capsule().strokeBorder(Color(nsColor: .separatorColor)))
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 8)
     }
 
     private func status(of turn: Turn) -> String? {
