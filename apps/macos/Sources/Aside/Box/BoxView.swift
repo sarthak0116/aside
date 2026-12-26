@@ -17,6 +17,14 @@ final class BoxState: ObservableObject {
 
     func submit(to chat: Chat) {
         guard !chat.isAnswering else { return }
+        // An image pasted a moment ago must not miss its question, so wait for it.
+        if let loading = chat.loadingImage {
+            let question = draft
+            Task { @MainActor in
+                if await loading.value, draft == question { submit(to: chat) }
+            }
+            return
+        }
         chat.send(draft)
         draft = ""
         hint = nil
@@ -43,6 +51,9 @@ struct BoxView: View {
             if !chat.turns.isEmpty {
                 conversation
                 Color(nsColor: .separatorColor).frame(height: 1)
+            }
+            if let image = chat.image {
+                PastedImageView(image: image) { chat.image = nil }
             }
             if let quote = chat.quote {
                 QuoteView(quote: quote, textSize: state.textSize) { chat.quote = nil }

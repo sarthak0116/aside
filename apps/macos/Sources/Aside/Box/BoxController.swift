@@ -64,6 +64,13 @@ final class BoxController {
         show()
     }
 
+    /// Puts the clipboard's image above the input. Returns false if the clipboard should be pasted as text.
+    func pasteImage() -> Bool {
+        guard panel.isKeyWindow, let source = NSPasteboard.general.imageSource else { return false }
+        chat.attach(source)
+        return true
+    }
+
     func toggle() {
         if panel.isVisible, panel.isKeyWindow {
             panel.orderOut(nil)

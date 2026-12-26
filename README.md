@@ -44,4 +44,6 @@ Select text in any app, then choose Services > Ask Aside from the right-click me
 
 To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
 
+To ask about an image, such as a screenshot, copy it and press Cmd+V in the box.
+
 Aside is an unofficial project and is not affiliated with Anthropic.

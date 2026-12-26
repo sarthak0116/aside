@@ -4,6 +4,8 @@ import Foundation
 final class ClaudeProcess {
     private let process = Process()
     private let input = Pipe()
+    /// An image does not fit in the pipe, so writing waits until `claude` reads it. The box must not wait too.
+    private let writing = DispatchQueue(label: "ClaudeProcess.writing")
     private var unreadOutput = Data()
 
     init(
@@ -81,8 +83,19 @@ final class ClaudeProcess {
         return folder
     }
 
-    func ask(_ question: String) {
-        send(["type": "user", "message": ["role": "user", "content": question]])
+    func ask(_ question: String, image: PastedImage?) {
+        send(["type": "user", "message": ["role": "user", "content": Self.content(question, image: image)]])
+    }
+
+    /// Anthropic recommends putting the image before the question.
+    static func content(_ question: String, image: PastedImage?) -> Any {
+        guard let image else { return question }
+        return [
+            ["type": "image", "source": [
+                "type": "base64", "media_type": image.mediaType, "data": image.data.base64EncodedString(),
+            ]],
+            ["type": "text", "text": question],
+        ] as [[String: Any]]
     }
 
     func interrupt() {
@@ -105,7 +118,7 @@ final class ClaudeProcess {
         guard var line = try? JSONSerialization.data(withJSONObject: message) else { return }
         line.append(UInt8(ascii: "\n"))
         // If the process has quit, its closed output reports that through onExit.
-        try? input.fileHandleForWriting.write(contentsOf: line)
+        writing.async { [input] in try? input.fileHandleForWriting.write(contentsOf: line) }
     }
 
     private func events(from data: Data) -> [ClaudeEvent] {

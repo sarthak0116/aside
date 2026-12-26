@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import ImageIO
 
 public enum ClaudeModel: String, CaseIterable, Identifiable {
     case sonnet, opus, haiku
@@ -20,6 +21,7 @@ public struct Turn: Identifiable, Equatable {
     public let id = UUID()
     public let question: String
     public internal(set) var quote: Quote?
+    public internal(set) var image: PastedImage?
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
     public internal(set) var wasStopped = false
@@ -35,6 +37,10 @@ public final class Chat: ObservableObject {
     }
     /// Goes with the next question. It is never sent on its own.
     @Published public var quote: Quote?
+    /// Goes with the next question, like the quote.
+    @Published public var image: PastedImage?
+    /// Set while a pasted image is being scaled down. Its value is true if the image was attached.
+    public private(set) var loadingImage: Task<Bool, Never>?
 
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
@@ -58,21 +64,34 @@ public final class Chat: ObservableObject {
         if process == nil { start() }
     }
 
+    /// Scales the image down in the background, then attaches it to the next question.
+    public func attach(_ source: CGImageSource) {
+        loadingImage?.cancel()
+        loadingImage = Task { @MainActor [weak self] in
+            let image = await Task.detached { PastedImage(source) }.value
+            guard let self, !Task.isCancelled else { return false }
+            loadingImage = nil
+            if let image { self.image = image }
+            return image != nil
+        }
+    }
+
     public func send(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering else { return }
-        let quote = quote
+        let (quote, image) = (quote, image)
         self.quote = nil
-        ask(question, about: quote)
+        self.image = nil
+        ask(question, about: quote, image)
     }
 
-    private func ask(_ question: String, about quote: Quote?) {
+    private func ask(_ question: String, about quote: Quote?, _ image: PastedImage?) {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
-        let turn = Turn(question: question, quote: quote)
+        let turn = Turn(question: question, quote: quote, image: image)
         turns.append(turn)
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
@@ -80,7 +99,7 @@ public final class Chat: ObservableObject {
         }
         isAnswering = true
         unfinished += 1
-        process.ask(reminder + turn.prompt)
+        process.ask(reminder + turn.prompt, image: image)
         needsReminder = false
     }
 
@@ -90,7 +109,7 @@ public final class Chat: ObservableObject {
         let needsRestart = last.problem == .loggedOut
         turns.removeLast()
         if needsRestart { quit() }
-        ask(last.question, about: last.quote)
+        ask(last.question, about: last.quote, last.image)
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -112,6 +131,9 @@ public final class Chat: ObservableObject {
         quit()
         turns = []
         quote = nil
+        loadingImage?.cancel()
+        loadingImage = nil
+        image = nil
         start()
     }
 
@@ -140,7 +162,9 @@ public final class Chat: ObservableObject {
         var parts: [String] = []
         var count = 0
         for turn in turns.reversed() where !turn.answer.isEmpty {
-            let part = "User: \(turn.prompt)\n\nYou: \(turn.answer)"
+            // Sending old images again would be slow, but without a note `claude` would guess what they showed.
+            let note = turn.image == nil ? "" : "(I sent this with an image that is no longer available.) "
+            let part = "User: \(note)\(turn.prompt)\n\nYou: \(turn.answer)"
             count += part.count
             if count > limit { break }
             parts.insert(part, at: 0)

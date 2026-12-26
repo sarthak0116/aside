@@ -90,6 +90,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func stopAnswer() { box.stop() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
+    @objc private func pasteImageOrText() {
+        if !box.pasteImage() { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
+    }
+
     @objc private func makeTextBigger() { setTextSize(store.settings.textSize + 1) }
     @objc private func makeTextSmaller() { setTextSize(store.settings.textSize - 1) }
     @objc private func resetTextSize() { setTextSize(AsideCore.Settings().textSize) }
@@ -155,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         // The capital C means Cmd+Shift+C.
         menu.addItem(withTitle: "Copy Last Answer", action: #selector(copyLastAnswer), keyEquivalent: "C").target = self
-        menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: "Paste", action: #selector(pasteImageOrText), keyEquivalent: "v").target = self
         menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let item = NSMenuItem()
         item.submenu = menu
