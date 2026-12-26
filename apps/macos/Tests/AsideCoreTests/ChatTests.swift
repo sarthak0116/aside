@@ -19,6 +19,14 @@ struct ChatTests {
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
         *'"image"'*'<selection-'*) text both; result false completed both ;;
         *'"image"'*) text seen; result false completed seen ;;
+        *'You: sonnet'*) text reminded; result false completed reminded ;;
+        *'which model'*)
+          case "$*$line" in
+            *'--model haiku'*exit*) text partial; exit 1 ;;
+            *'--model haiku'*) text partial; result true api_error overloaded ;;
+            *'--model opus'*) text opus; result false completed opus ;;
+            *) text sonnet; result false completed sonnet ;;
+          esac ;;
         *'"document"'*'why?'*) text read; result false completed read ;;
         *'our chat so far'*'no longer available: an image.'*) text noted; result false completed noted ;;
         *'<selection-'*'error 42'*'why?'*) text explained; result false completed explained ;;
@@ -175,6 +183,102 @@ struct ChatTests {
             try await wait { !chat.isAnswering }
         }
         #expect(chat.turns.map(\.answer) == ["explained", "", "explained"])
+    }
+
+    @Test func retryReplacesAGoodAnswer() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.retry()
+        #expect(chat.turns.map(\.answer) == [""])
+        try await wait { !chat.isAnswering }
+        // "reminded" would mean that claude was told its old answer.
+        #expect(chat.turns.map(\.answer) == ["Canberra"])
+        chat.send("next")
+        try await wait { !chat.isAnswering }
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        // Only a new process needs to hear about the earlier turn.
+        #expect(chat.turns.map(\.question) == ["hello", "next"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
+    }
+
+    @Test func retryReplacesAStoppedAnswer() async throws {
+        let chat = try makeChat()
+        chat.send("hang")
+        try await wait { chat.turns[0].answer == "partial" }
+        chat.stop(shownCount: 4)
+        chat.retry()
+        try await wait { chat.turns[0].answer == "partial" }
+        #expect(!chat.turns[0].wasStopped)
+        #expect(chat.isAnswering)
+    }
+
+    @Test func retrySendsTheQuoteAndAttachmentsOfAGoodAnswer() async throws {
+        let chat = try makeChat()
+        let image = try await attachImage(to: chat)
+        chat.quote = Quote("error 42")
+        chat.send("why?")
+        try await wait { !chat.isAnswering }
+        let newer = try await attachImage(to: chat)
+        chat.quote = Quote("newer")
+        chat.retry()
+        #expect(chat.isAnswering)
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["both"])
+        #expect(chat.turns[0].quote == Quote("error 42"))
+        #expect(chat.turns[0].attachments == [image])
+        #expect(chat.quote == Quote("newer"))
+        #expect(chat.attachments == [newer])
+    }
+
+    @Test func failedRetryBringsBackTheOldAnswer() async throws {
+        for (question, problem) in [
+            ("which model", Problem.other("overloaded")),
+            ("which model, then exit", .other("Claude stopped unexpectedly.")),
+        ] {
+            let chat = try makeChat()
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+            chat.model = .haiku
+            chat.retry()
+            try await wait { !chat.isAnswering }
+            #expect(chat.turns.map(\.answer) == ["sonnet"])
+            #expect(chat.turns[0].problem == problem)
+            // The next process has to hear the answer it did not give itself.
+            chat.send("next")
+            try await wait { !chat.isAnswering }
+            #expect(chat.turns.map(\.answer) == ["sonnet", "reminded"])
+        }
+    }
+
+    @Test func retryAsksTheNewModelAndForgetsTheOldAnswer() async throws {
+        let chat = try makeChat()
+        chat.send("which model")
+        try await wait { !chat.isAnswering }
+        chat.model = .opus
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["opus"])
+        // A later problem must not bring back an answer to another question.
+        chat.send("crash")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["which model", "crash"])
+        #expect(chat.turns.map(\.answer) == ["opus", ""])
+    }
+
+    @Test func retryWithoutClaudeKeepsTheOldAnswer() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        var isInstalled = true
+        let chat = Chat(findClaude: { isInstalled ? file : nil })
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        isInstalled = false
+        chat.retry()
+        #expect(chat.turns.map(\.answer) == ["Canberra"])
+        #expect(chat.turns[0].problem == .notInstalled)
     }
 
     @Test func newChatClearsTheQuote() throws {

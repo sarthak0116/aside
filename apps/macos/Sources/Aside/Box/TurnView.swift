@@ -10,6 +10,7 @@ struct TurnView: View {
     let status: String?
     let textSize: Double
     let isFinished: Bool
+    let isLast: Bool
     let copier: Copier
     let onRetry: () -> Void
 
@@ -48,6 +49,8 @@ struct TurnView: View {
                 CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
+                    // After a problem, the button below the answer does the same.
+                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, onRetry: onRetry)
