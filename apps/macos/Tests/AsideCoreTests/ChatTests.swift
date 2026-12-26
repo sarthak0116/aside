@@ -56,11 +56,12 @@ struct ChatTests {
         let chat = try makeChat()
         chat.send("hang")
         try await wait { chat.turns[0].answer == "partial" }
-        chat.stop()
+        chat.stop(shownCount: 4)
         #expect(!chat.isAnswering)
+        #expect(chat.turns[0].wasStopped)
         chat.send("next")
         try await wait { !chat.isAnswering }
-        #expect(chat.turns.map(\.answer) == ["partial", "Canberra"])
+        #expect(chat.turns.map(\.answer) == ["part", "Canberra"])
         #expect(chat.turns.allSatisfy { $0.problem == nil })
     }
 

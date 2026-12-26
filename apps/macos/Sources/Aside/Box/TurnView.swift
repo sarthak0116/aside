@@ -30,13 +30,13 @@ struct TurnView: View {
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 }
             }
+            if let status {
+                Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
+            }
             if isFinished, !turn.answer.isEmpty {
                 CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
-            }
-            if let status {
-                Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, onRetry: onRetry)
