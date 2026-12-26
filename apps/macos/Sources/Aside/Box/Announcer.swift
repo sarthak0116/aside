@@ -15,10 +15,7 @@ final class Announcer {
             .compactMap { $0 }
             .sink { [weak window] text in
                 guard let window, window.isVisible else { return }
-                NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
-                    .announcement: text,
-                    .priority: NSAccessibilityPriorityLevel.high.rawValue,
-                ])
+                window.announce(text)
             }
     }
 
@@ -28,5 +25,15 @@ final class Announcer {
         if let problem = turn.problem { return "\(problem.title). \(problem.message)" }
         if turn.wasStopped { return "Stopped" }
         return turn.answer.isEmpty ? nil : AnswerBlock.plainText(turn.answer)
+    }
+}
+
+extension NSWindow {
+    /// Makes VoiceOver say the text now.
+    func announce(_ text: String) {
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
+            .announcement: text,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 }

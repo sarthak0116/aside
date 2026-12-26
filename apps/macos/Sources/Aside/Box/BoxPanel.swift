@@ -1,7 +1,7 @@
 import AppKit
 
 /// A floating window that takes typing without making Aside the active app.
-final class BoxPanel: NSPanel {
+class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
     private let glass = NSGlassEffectView()
 

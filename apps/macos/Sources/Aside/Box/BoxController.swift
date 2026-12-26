@@ -7,6 +7,7 @@ final class BoxController {
     private let chat: Chat
     private let state = BoxState()
     private let typewriter = Typewriter()
+    private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
     private let panel: BoxPanel
     private let announcer: Announcer
 
@@ -29,6 +30,7 @@ final class BoxController {
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             DispatchQueue.main.async { self?.resize(to: height) }
         }
+        state.onFollow = { [weak self] in self?.follow($0) }
     }
 
     func apply(_ settings: AsideCore.Settings) {
@@ -51,7 +53,13 @@ final class BoxController {
         state.copier.copy(turn.answer, id: "\(turn.id)")
     }
 
+    private func follow(_ steps: [AnswerStep]) {
+        self.steps.open(steps, at: panel.frame)
+        panel.orderOut(nil)
+    }
+
     func show() {
+        steps.close()
         chat.prepare()
         if !panel.isVisible { moveToActiveScreen() }
         panel.makeKeyAndOrderFront(nil)
