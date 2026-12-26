@@ -16,6 +16,7 @@ final class ReadingPosition: ObservableObject {
         }
     }
     private var isFollowing = true
+    private var isScrollPending = false
 
     func startTurn() { isFollowing = true }
 
@@ -31,6 +32,17 @@ final class ReadingPosition: ObservableObject {
 
     private func follow() {
         updateMore()
+        guard isFollowing, !isScrollPending else { return }
+        isScrollPending = true
+        // Several sizes change in one layout pass. Scrolling more than once during it can hang SwiftUI,
+        // so scroll once after it.
+        DispatchQueue.main.async { [weak self] in
+            self?.isScrollPending = false
+            self?.scrollToTarget()
+        }
+    }
+
+    private func scrollToTarget() {
         guard isFollowing, visible.height > 0 else { return }
         let target = Self.target(turnTop: turnTop, contentHeight: contentHeight, visibleHeight: visible.height)
         if abs(target - visible.minY) > 0.5 { position.scrollTo(y: target) }
