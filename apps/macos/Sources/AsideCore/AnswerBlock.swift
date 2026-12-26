@@ -35,6 +35,16 @@ public enum AnswerBlock: Equatable {
         return blocks
     }
 
+    /// The answer without Markdown symbols, for reading aloud.
+    public static func plainText(_ markdown: String) -> String {
+        parse(markdown).map {
+            switch $0 {
+            case .text(let text): String(format(text).characters)
+            case .code(_, let code): code
+            }
+        }.joined(separator: "\n")
+    }
+
     /// Formats headings, list bullets and inline Markdown such as bold, code and links.
     public static func format(_ text: String) -> AttributedString {
         var result = AttributedString()
