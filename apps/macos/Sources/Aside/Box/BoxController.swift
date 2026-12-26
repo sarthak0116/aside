@@ -50,6 +50,11 @@ final class BoxController {
 
     func stop() { chat.stop(shownCount: typewriter.shownCount) }
 
+    func open(_ turns: [Turn]) {
+        chat.open(turns, shownCount: typewriter.shownCount)
+        show()
+    }
+
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
         guard let turn = finished.last(where: { !$0.answer.isEmpty }) else { return }

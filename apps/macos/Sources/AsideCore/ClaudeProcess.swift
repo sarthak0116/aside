@@ -90,7 +90,8 @@ final class ClaudeProcess {
 
     /// Anthropic recommends putting files before the question.
     static func content(_ question: String, with attachments: [Attachment]) -> Any {
-        attachments.isEmpty ? question : attachments.map(\.block) + [["type": "text", "text": question]]
+        let blocks = attachments.filter(\.isAvailable).map(\.block)
+        return blocks.isEmpty ? question : blocks + [["type": "text", "text": question]]
     }
 
     func interrupt() {

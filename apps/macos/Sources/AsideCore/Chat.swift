@@ -24,11 +24,16 @@ public struct Turn: Identifiable, Equatable {
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
     public internal(set) var wasStopped = false
+    /// The same for all turns of a chat. It survives New Chat and restarts, so a chat is saved only once.
+    public internal(set) var chatID = UUID()
+    var date = Date.now
 }
 
 /// The chat shown in the box. Use it from the main thread.
 public final class Chat: ObservableObject {
-    @Published public private(set) var turns: [Turn] = []
+    @Published public private(set) var turns: [Turn] = [] {
+        didSet { if let first = turns.first { chatID = first.chatID } }
+    }
     @Published public private(set) var isAnswering = false
     @Published public private(set) var isSearching = false
     @Published public var model: ClaudeModel {
@@ -44,6 +49,8 @@ public final class Chat: ObservableObject {
     public private(set) var loading: Task<Bool, Never>?
     private var unread: [Attachment.Source] = []
 
+    /// Follows the turns, and stays the same while `retry` replaces the only one.
+    private var chatID = UUID()
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
     private var startedAt = Date.now
@@ -124,7 +131,7 @@ public final class Chat: ObservableObject {
         if process == nil { start() }
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
-        let turn = Turn(question: question, quote: quote, attachments: attachments)
+        let turn = Turn(question: question, quote: quote, attachments: attachments, chatID: chatID)
         turns.append(turn)
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
@@ -132,7 +139,8 @@ public final class Chat: ObservableObject {
         }
         isAnswering = true
         unfinished += 1
-        process.ask(reminder + turn.prompt, with: attachments)
+        let missing = attachments.filter { !$0.isAvailable }
+        process.ask(reminder + Turn.note(about: missing) + turn.prompt, with: attachments)
         needsReminder = false
     }
 
@@ -161,8 +169,10 @@ public final class Chat: ObservableObject {
     }
 
     public func startNewChat() {
+        stop(shownCount: .max)
         quit()
         turns = []
+        chatID = UUID()
         quote = nil
         loading?.cancel()
         loading = nil
@@ -170,6 +180,14 @@ public final class Chat: ObservableObject {
         attachments = []
         refusal = nil
         start()
+    }
+
+    /// Shows an older chat. `claude` hears about it with the next question.
+    public func open(_ turns: [Turn], shownCount: Int) {
+        stop(shownCount: shownCount)
+        startNewChat()
+        self.turns = turns
+        needsReminder = true
     }
 
     public func quit() {

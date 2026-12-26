@@ -47,12 +47,12 @@ struct AttachmentsView: View {
         HStack(spacing: 6) {
             Image(systemName: attachment.pageCount > 0 ? "doc.richtext" : "doc.text").accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(attachment.shortName).fontWeight(.medium).truncationMode(.middle)
+                Text(attachment.name == nil ? "Pasted image" : attachment.shortName).fontWeight(.medium).truncationMode(.middle)
                 Text(attachment.detail)
             }
             .lineLimit(1)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Attached file: \(attachment.name ?? ""), \(attachment.detail)")
+            .accessibilityLabel("Attached file: \(attachment.name ?? "Pasted image"), \(attachment.detail)")
             removeButton(attachment)
         }
         .font(.system(size: textSize - 2))
@@ -72,7 +72,8 @@ struct AttachmentsView: View {
 extension Attachment {
     /// The page count of a PDF, or the size of any other file.
     var detail: String {
-        switch pageCount {
+        if !isAvailable { return "No longer available" }
+        return switch pageCount {
         case 0: size.formatted(.byteCount(style: .file))
         case 1: "1 page"
         default: "\(pageCount) pages"

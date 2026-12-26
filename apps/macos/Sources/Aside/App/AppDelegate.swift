@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
     private lazy var chat = Chat(model: store.settings.model)
+    private let recentChats = RecentChats()
     private lazy var box = BoxController(chat: chat)
     private lazy var globalShortcut = GlobalShortcut { [weak self] in self?.box.toggle() }
     /// The shortcut macOS accepted, which can differ from the settings.
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         chat.prepare()
+        recentChats.follow(chat)
         NSApp.servicesProvider = SelectionService { [weak self] in self?.box.show($0) }
 
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
@@ -38,7 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // An unfinished answer is saved as stopped.
+        box.stop()
         chat.quit()
+        recentChats.finish()
     }
 
     /// Opening the app again, for example from Finder, shows the box.
@@ -50,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func apply(_ settings: AsideCore.Settings) {
         if chat.model != settings.model { chat.model = settings.model }
         if shortcut != settings.shortcut { use(settings.shortcut) }
+        recentChats.isOn = settings.saveChats
         box.apply(settings)
     }
 
@@ -77,6 +83,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func startNewChat() {
         chat.startNewChat()
         box.show()
+    }
+
+    @objc private func openRecentChat(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? UUID else { return }
+        if let turns = recentChats.turns(of: id) {
+            box.open(turns)
+        } else {
+            showAlert("This chat can't be opened", "Its file is damaged.")
+        }
+    }
+
+    @objc private func clearRecentChats() {
+        let alert = NSAlert()
+        alert.messageText = "Clear Recent Chats?"
+        alert.informativeText = """
+        This deletes all saved chats from this Mac. You can't undo this.
+
+        A chat that is still open in the box is saved again when you continue it.
+        """
+        alert.addButton(withTitle: "Clear").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { recentChats.clear() }
     }
 
     @objc private func changeShortcut() {
@@ -136,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         open.target = self
         open.badge = shortcut.map { NSMenuItemBadge(string: $0.title) }
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = makeRecentChatsMenu()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
@@ -144,6 +174,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+    }
+
+    private func makeRecentChatsMenu() -> NSMenu {
+        let menu = NSMenu()
+        for entry in recentChats.list() where entry.id != chat.turns.first?.chatID {
+            let item = menu.addItem(withTitle: entry.title, action: #selector(openRecentChat), keyEquivalent: "")
+            item.target = self
+            item.representedObject = entry.id
+            let isToday = Calendar.current.isDateInToday(entry.date)
+            item.badge = NSMenuItemBadge(string: entry.date.formatted(
+                date: isToday ? .omitted : .abbreviated, time: isToday ? .shortened : .omitted
+            ))
+        }
+        if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+        menu.addItem(withTitle: "Clear Recent Chats…", action: #selector(clearRecentChats), keyEquivalent: "").target = self
+        return menu
     }
 
     /// Never visible, because Aside has no menu bar of its own. It makes Cmd+N, Cmd+C and similar keys work.

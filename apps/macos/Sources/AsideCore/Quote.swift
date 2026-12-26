@@ -1,7 +1,7 @@
 import Foundation
 
 /// Text the user selected in another app, to ask about.
-public struct Quote: Equatable {
+public struct Quote: Equatable, Codable {
     /// Long enough for a long email or log, and short enough to leave room for the chat.
     public static let limit = 20_000
 

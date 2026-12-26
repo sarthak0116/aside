@@ -28,6 +28,8 @@ public final class Attachment: Identifiable, Equatable {
         case image(AttachedImage)
         case pdf(Data)
         case text(String)
+        /// Added before Aside was restarted. Files are not saved, so only the name is left.
+        case unavailable
     }
 
     public let content: Content
@@ -80,6 +82,11 @@ public final class Attachment: Identifiable, Equatable {
         }
     }
 
+    init(unavailable name: String?) {
+        self.name = name
+        content = .unavailable
+    }
+
     public static func == (a: Attachment, b: Attachment) -> Bool { a === b }
 
     public var shortName: String { name.map(Self.shorten) ?? "the image" }
@@ -105,7 +112,11 @@ public final class Attachment: Identifiable, Equatable {
         return type.isDynamic || type == .data || type == .mpeg2TransportStream ? .text : nil
     }
 
-    /// The attachment in the format of the Messages API.
+    public var isAvailable: Bool {
+        if case .unavailable = content { false } else { true }
+    }
+
+    /// The attachment in the format of the Messages API. Empty if there is nothing left to send.
     var block: [String: Any] {
         switch content {
         case .image(let image):
@@ -114,6 +125,8 @@ public final class Attachment: Identifiable, Equatable {
             ["type": "document", "title": name ?? "", "source": Self.base64(data, "application/pdf")]
         case .text(let text):
             ["type": "document", "title": name ?? "", "source": ["type": "text", "media_type": "text/plain", "data": text]]
+        case .unavailable:
+            [:]
         }
     }
 
@@ -127,16 +140,19 @@ extension Turn {
     /// would be slow. Without a note `claude` would guess what they showed.
     func recap(withText: Bool) -> String {
         var texts = ""
-        var missing: [String] = []
+        var missing: [Attachment] = []
         for file in attachments {
             if withText, let name = file.name, case .text(let text) = file.content {
                 texts += "I added the file \(name):\n\n<file-\(id)>\n\(text)\n</file-\(id)>\n\n"
             } else {
-                missing.append(file.name ?? "an image")
+                missing.append(file)
             }
         }
-        let list = missing.joined(separator: ", ")
-        let note = missing.isEmpty ? "" : "(I sent this with files that are no longer available: \(list).) "
-        return "User: \(note)\(texts)\(prompt)\n\nYou: \(answer)"
+        return "User: \(Self.note(about: missing))\(texts)\(prompt)\n\nYou: \(answer)"
+    }
+
+    static func note(about missing: [Attachment]) -> String {
+        let list = missing.map { $0.name ?? "an image" }.joined(separator: ", ")
+        return missing.isEmpty ? "" : "(I sent this with files that are no longer available: \(list).) "
     }
 }

@@ -20,6 +20,7 @@ struct ChatTests {
         *'"image"'*'<selection-'*) text both; result false completed both ;;
         *'"image"'*) text seen; result false completed seen ;;
         *'"document"'*'why?'*) text read; result false completed read ;;
+        *'no longer available: notes.txt.'*) text noted; result false completed noted ;;
         *'our chat so far'*'no longer available: an image.'*) text noted; result false completed noted ;;
         *'<selection-'*'error 42'*'why?'*) text explained; result false completed explained ;;
         *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
@@ -29,14 +30,14 @@ struct ChatTests {
     done
     """#
 
-    private func makeChat() throws -> Chat {
+    func makeChat() throws -> Chat {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
         return Chat(findClaude: { file })
     }
 
-    private func wait(for condition: () -> Bool) async throws {
+    func wait(for condition: () -> Bool) async throws {
         for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
         try #require(condition())
     }
