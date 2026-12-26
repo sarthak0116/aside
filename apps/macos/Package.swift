@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .executableTarget(name: "Aside", dependencies: ["AsideCore"]),
         .target(name: "AsideCore"),
+        .testTarget(name: "AsideTests", dependencies: ["Aside"]),
         .testTarget(name: "AsideCoreTests", dependencies: ["AsideCore"]),
     ],
     swiftLanguageModes: [.v5]

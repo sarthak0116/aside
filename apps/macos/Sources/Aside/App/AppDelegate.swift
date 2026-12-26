@@ -4,6 +4,8 @@ import AsideCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let chat = Chat()
     private lazy var box = BoxController(chat: chat)
+    private lazy var globalShortcut = GlobalShortcut { [weak self] in self?.box.toggle() }
+    private var shortcut = Shortcut.load()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -11,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: "Aside")
         statusItem.menu = makeStatusMenu()
         chat.prepare()
+        if !globalShortcut.register(shortcut) { showShortcutProblem(shortcut) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -30,10 +33,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         box.show()
     }
 
+    @objc private func changeShortcut() {
+        // Stop listening first, or pressing the current shortcut would open the box.
+        globalShortcut.unregister()
+        let new = ShortcutRecorder.run(current: shortcut) ?? shortcut
+        if globalShortcut.register(new) {
+            shortcut = new
+            new.save()
+        } else {
+            globalShortcut.register(shortcut)
+            showShortcutProblem(new)
+        }
+        statusItem.menu = makeStatusMenu()
+    }
+
+    private func showShortcutProblem(_ shortcut: Shortcut) {
+        let alert = NSAlert()
+        alert.messageText = "\(shortcut.title) can't be used"
+        alert.informativeText = "Another app may be using it. Choose Change Shortcut from the Aside menu to pick another."
+        NSApp.activate()
+        alert.runModal()
+    }
+
     private func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Aside", action: #selector(openBox), keyEquivalent: "").target = self
+        let open = menu.addItem(withTitle: "Open Aside", action: #selector(openBox), keyEquivalent: "")
+        open.target = self
+        open.badge = NSMenuItemBadge(string: shortcut.title)
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         return menu
