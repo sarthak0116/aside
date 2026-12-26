@@ -22,6 +22,7 @@ struct BoxView: View {
 
     @ObservedObject var chat: Chat
     @ObservedObject var state: BoxState
+    @ObservedObject var typewriter: Typewriter
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -37,6 +38,7 @@ struct BoxView: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.onHeightChange($0) }
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: state.openCount) { isInputFocused = true }
+        .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
         .environment(\.openURL, OpenURLAction { url in
             // Answers can contain any link. Only open web pages.
             ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
@@ -47,7 +49,12 @@ struct BoxView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(chat.turns) { turn in
-                    TurnView(turn: turn, status: status(of: turn), onRetry: chat.retry)
+                    TurnView(
+                        turn: turn,
+                        answer: typewriter.visibleAnswer(of: turn),
+                        status: status(of: turn),
+                        onRetry: chat.retry
+                    )
                 }
             }
             .padding(EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16))

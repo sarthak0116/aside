@@ -10,12 +10,15 @@ final class BoxController {
 
     init(chat: Chat) {
         self.chat = chat
-        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state))
+        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state, typewriter: Typewriter()))
         // The panel follows the content's height, so the content must not size the panel itself.
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
-        state.onHeightChange = { [weak self] in self?.resize(to: $0) }
+        state.onHeightChange = { [weak self] height in
+            // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
+            DispatchQueue.main.async { self?.resize(to: height) }
+        }
     }
 
     func show() {

@@ -2,18 +2,24 @@ import AppKit
 import AsideCore
 import SwiftUI
 
-/// One question with its answer or problem.
+/// One question in a bubble on the right, with its answer or problem below on the left.
 struct TurnView: View {
     let turn: Turn
+    /// The part of the answer typed out so far.
+    let answer: String
     let status: String?
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(turn.question)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-            ForEach(Array(AnswerBlock.parse(turn.answer).enumerated()), id: \.offset) { _, block in
+                .font(.system(size: 13))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color(nsColor: .labelColor).opacity(0.12), in: .rect(cornerRadius: 15))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.leading, 80)
+            ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .text(let text):
                     Text(AnswerBlock.format(text)).font(.system(size: 13)).lineSpacing(3)
