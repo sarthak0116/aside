@@ -1,0 +1,57 @@
+import AppKit
+import AsideCore
+import SwiftUI
+
+/// Shows, hides and sizes the box.
+final class BoxController {
+    private let chat: Chat
+    private let state = BoxState()
+    private let panel: BoxPanel
+
+    init(chat: Chat) {
+        self.chat = chat
+        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state))
+        // The panel follows the content's height, so the content must not size the panel itself.
+        hostingView.sizingOptions = []
+        panel = BoxPanel(content: hostingView)
+        panel.onSubmit = { [chat, state] in state.submit(to: chat) }
+        state.onHeightChange = { [weak self] in self?.resize(to: $0) }
+    }
+
+    func show() {
+        chat.prepare()
+        if !panel.isVisible { moveToActiveScreen() }
+        panel.makeKeyAndOrderFront(nil)
+        state.openCount += 1
+    }
+
+    func toggle() {
+        if panel.isVisible, panel.isKeyWindow {
+            panel.orderOut(nil)
+        } else {
+            show()
+        }
+    }
+
+    private func moveToActiveScreen() {
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        guard let area = screen?.visibleFrame else { return }
+        panel.setFrameTopLeftPoint(NSPoint(
+            x: area.midX - panel.frame.width / 2,
+            y: area.maxY - area.height * 0.2
+        ))
+    }
+
+    /// Keeps the top edge still, so the box grows downwards, unless that would run off the screen.
+    private func resize(to height: CGFloat) {
+        var frame = panel.frame
+        guard height > 0, height != frame.height else { return }
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        if let area = panel.screen?.visibleFrame, frame.minY < area.minY, height <= area.height {
+            frame.origin.y = area.minY
+        }
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
+    }
+}
