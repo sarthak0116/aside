@@ -24,6 +24,8 @@ final class BoxController {
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
+        state.textSize = settings.textSize
+        state.glassTint = settings.glassTint
     }
 
     func show() {

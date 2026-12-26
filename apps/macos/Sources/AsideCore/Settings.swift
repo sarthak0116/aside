@@ -2,14 +2,22 @@ import Foundation
 
 /// Everything the user can change. See docs/settings.md.
 public struct Settings: Equatable {
+    /// How solid the glass is, from 0 (clear) to 1 (solid).
+    public var glassTint = 0.5
     public var model = ClaudeModel.sonnet
     public var shortcut = Shortcut.standard
+    public static let textSizes = 11.0...20.0
+    /// The size of answers in points. Other text scales with it.
+    public var textSize = 13.0
     public var typingAnimation = true
 
     public init() {}
 
     var json: [String: Any] {
-        ["model": model.rawValue, "shortcut": shortcut.text, "typingAnimation": typingAnimation]
+        [
+            "glassTint": glassTint, "model": model.rawValue, "shortcut": shortcut.text,
+            "textSize": textSize, "typingAnimation": typingAnimation,
+        ]
     }
 
     /// Reads the settings file. A missing setting gets its default. A wrong value keeps `current`'s value
@@ -33,12 +41,14 @@ public struct Settings: Equatable {
             }
         }
 
+        read("glassTint", into: \.glassTint, expected: "a number from 0 to 1") { number($0, in: 0...1) }
         read("model", into: \.model, expected: ClaudeModel.allCases.map(\.rawValue).formatted(.list(type: .or))) {
             ($0 as? String).flatMap { ClaudeModel(rawValue: $0.lowercased()) }
         }
         read("shortcut", into: \.shortcut, expected: "a key with cmd, option or control, such as option+shift+space") {
             ($0 as? String).flatMap(Shortcut.init(text:))
         }
+        read("textSize", into: \.textSize, expected: "a number from 11 to 20") { number($0, in: textSizes) }
         read("typingAnimation", into: \.typingAnimation, expected: "true or false", convert: bool)
         return (settings, problems)
     }
@@ -48,6 +58,11 @@ public struct Settings: Equatable {
         let text = String(decoding: data, as: UTF8.self)
             .replacing("\u{201C}", with: "\"").replacing("\u{201D}", with: "\"")
         return try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+    }
+
+    private static func number(_ value: Any, in range: ClosedRange<Double>) -> Double? {
+        guard bool(value) == nil, let number = value as? Double, range.contains(number) else { return nil }
+        return number
     }
 
     /// JSON numbers also convert to Bool, so check that the value really is true or false.
