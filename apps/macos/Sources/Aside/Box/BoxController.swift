@@ -54,7 +54,7 @@ final class BoxController {
     func show() {
         chat.prepare()
         if !panel.isVisible { moveToActiveScreen() }
-        panel.makeKeyAndOrderFront(nil)
+        panel.open()
         state.openCount += 1
     }
 
