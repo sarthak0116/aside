@@ -16,6 +16,7 @@ struct TurnView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(turn.question)
+                .accessibilityLabel("You asked: \(turn.question)")
                 .font(.system(size: textSize))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
@@ -91,8 +92,8 @@ private struct ProblemView: View {
     var body: some View {
         HStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).fontWeight(.semibold)
-                Text(message).foregroundStyle(Color(nsColor: .labelColor))
+                Text(problem.title).fontWeight(.semibold)
+                Text(problem.message).foregroundStyle(Color(nsColor: .labelColor))
             }
             .font(.system(size: textSize))
             Spacer(minLength: 0)
@@ -108,27 +109,6 @@ private struct ProblemView: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 4)
-    }
-
-    private var title: String {
-        switch problem {
-        case .notInstalled: "Claude Code isn't installed"
-        case .loggedOut: "You're logged out"
-        case .offline: "You're offline"
-        case .limitReached: "You've hit your usage limit"
-        case .other: "Something went wrong"
-        }
-    }
-
-    private var message: String {
-        switch problem {
-        case .notInstalled: "Aside needs it to answer your questions."
-        case .loggedOut: "Run claude in Terminal and log in."
-        case .offline: "Connect to the internet, then try again."
-        case .limitReached(.some(let date)): "You can ask again after \(Self.format(date))."
-        case .limitReached(nil): "Try again later."
-        case .other(let message): message
-        }
     }
 
     private var actionTitle: String {
@@ -147,6 +127,29 @@ private struct ProblemView: View {
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
         default:
             onRetry()
+        }
+    }
+}
+
+extension Problem {
+    var title: String {
+        switch self {
+        case .notInstalled: "Claude Code isn't installed"
+        case .loggedOut: "You're logged out"
+        case .offline: "You're offline"
+        case .limitReached: "You've hit your usage limit"
+        case .other: "Something went wrong"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .notInstalled: "Aside needs it to answer your questions."
+        case .loggedOut: "Run claude in Terminal and log in."
+        case .offline: "Connect to the internet, then try again."
+        case .limitReached(.some(let date)): "You can ask again after \(Self.format(date))."
+        case .limitReached(nil): "Try again later."
+        case .other(let message): message
         }
     }
 

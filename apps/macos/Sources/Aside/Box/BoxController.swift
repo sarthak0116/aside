@@ -8,6 +8,7 @@ final class BoxController {
     private let state = BoxState()
     private let typewriter = Typewriter()
     private let panel: BoxPanel
+    private let announcer: Announcer
 
     init(chat: Chat) {
         self.chat = chat
@@ -22,6 +23,7 @@ final class BoxController {
         // The panel follows the content's height, so the content must not size the panel itself.
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
+        announcer = Announcer(chat: chat, window: panel)
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         state.onHeightChange = { [weak self] height in
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.

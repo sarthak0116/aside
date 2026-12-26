@@ -24,6 +24,10 @@ struct AnswerBlockTests {
             == "Steps\n•  one\n  •  two\n3. three")
     }
 
+    @Test func removesMarkdownFromPlainText() {
+        #expect(AnswerBlock.plainText("**Run** [this](https://example.com):\n```sh\nls\n```") == "Run this:\nls")
+    }
+
     @Test func keepsBoldAndLinks() {
         let runs = AnswerBlock.format("**bold** [site](https://example.com)").runs
         #expect(runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized })
