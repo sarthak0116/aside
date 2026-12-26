@@ -22,6 +22,8 @@ struct SettingsTests {
         let store = SettingsStore(file: file)
         #expect(store.settings == Settings())
         #expect(store.problem == nil)
+        #expect(store.isNew)
+        #expect(!SettingsStore(file: file).isNew)
         #expect(Set(try readFile().keys) == Set(Settings().json.keys))
     }
 

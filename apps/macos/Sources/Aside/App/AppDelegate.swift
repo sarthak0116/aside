@@ -28,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.$problem.compactMap { $0 }.receive(on: DispatchQueue.main).sink { [weak self] in
             self?.showAlert("There's a problem in settings.json", $0 + "\n\nAside is using the last working value.")
         }.store(in: &subscriptions)
+        if store.isNew {
+            DispatchQueue.main.async { [self] in box.introduce(shortcut: shortcut ?? store.settings.shortcut) }
+        }
         chat.$model.dropFirst().receive(on: DispatchQueue.main).sink { [store] model in
             store.update { $0.model = model }
         }.store(in: &subscriptions)
@@ -83,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if use(new) { store.update { $0.shortcut = new } }
     }
 
+    @objc private func stopAnswer() { box.stop() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
     @objc private func makeTextBigger() { setTextSize(store.settings.textSize + 1) }
@@ -137,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMainMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "n").target = self
+        menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
         // Cmd+= is the same key as Cmd++ without Shift.
         for key in ["+", "="] {
             menu.addItem(withTitle: "Bigger Text", action: #selector(makeTextBigger), keyEquivalent: key).target = self

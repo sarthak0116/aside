@@ -11,7 +11,14 @@ final class BoxController {
 
     init(chat: Chat) {
         self.chat = chat
-        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state, typewriter: typewriter, reader: state.reader))
+        let hostingView = NSHostingView(rootView: BoxView(
+            chat: chat, state: state, typewriter: typewriter, reader: state.reader,
+            onNewChat: { [chat, state] in
+                chat.startNewChat()
+                state.openCount += 1
+            },
+            onStop: { [chat, typewriter] in chat.stop(shownCount: typewriter.shownCount) }
+        ))
         // The panel follows the content's height, so the content must not size the panel itself.
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
@@ -27,6 +34,14 @@ final class BoxController {
         state.textSize = settings.textSize
         state.glassTint = settings.glassTint
     }
+
+    /// Shows the box once after installing, because a menu bar icon alone is easy to miss.
+    func introduce(shortcut: Shortcut) {
+        state.hint = "Ask Claude… \(shortcut.title) opens this"
+        show()
+    }
+
+    func stop() { chat.stop(shownCount: typewriter.shownCount) }
 
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]

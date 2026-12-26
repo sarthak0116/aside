@@ -8,6 +8,8 @@ public final class SettingsStore: ObservableObject {
     @Published public private(set) var problem: String?
 
     public let file: URL
+    /// True when there was no settings file yet, so this is the first launch.
+    public let isNew: Bool
     private var folderWatcher: DispatchSourceFileSystemObject?
     private var fileWatcher: DispatchSourceFileSystemObject?
     private var pendingLoad: DispatchWorkItem?
@@ -19,7 +21,8 @@ public final class SettingsStore: ObservableObject {
     public init(file: URL = defaultFile) {
         self.file = file
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if !FileManager.default.fileExists(atPath: file.path) { save() }
+        isNew = !FileManager.default.fileExists(atPath: file.path)
+        if isNew { save() }
         load()
         // Some editors replace the file and others write into it, so watch both the folder and the file.
         folderWatcher = watch(file.deletingLastPathComponent())

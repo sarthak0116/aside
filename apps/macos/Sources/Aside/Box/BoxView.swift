@@ -4,6 +4,8 @@ import SwiftUI
 /// View state lives here because `@State` needs a macro that ships only with full Xcode.
 final class BoxState: ObservableObject {
     @Published var draft = ""
+    /// Shown in the empty input until the first question.
+    @Published var hint: String?
     @Published var textSize = 13.0
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
@@ -17,6 +19,7 @@ final class BoxState: ObservableObject {
         guard !chat.isAnswering else { return }
         chat.send(draft)
         draft = ""
+        hint = nil
     }
 }
 
@@ -29,6 +32,8 @@ struct BoxView: View {
     @ObservedObject var state: BoxState
     @ObservedObject var typewriter: Typewriter
     @ObservedObject var reader: ReadingPosition
+    let onNewChat: () -> Void
+    let onStop: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var isInputFocused: Bool
@@ -125,9 +130,11 @@ struct BoxView: View {
     }
 
     private func status(of turn: Turn) -> String? {
+        if turn.wasStopped { return "Stopped" }
         guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
         if chat.isSearching { return "Searching the web…" }
-        return turn.answer.isEmpty ? "Thinking…" : nil
+        // Checking the typed text, not the received text, avoids a moment with neither.
+        return typewriter.visibleAnswer(of: turn).isEmpty ? "Thinking…" : nil
     }
 
     private var composer: some View {
@@ -135,7 +142,7 @@ struct BoxView: View {
             TextField(
                 "Question",
                 text: $state.draft,
-                prompt: Text(chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…")
+                prompt: Text(state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
                 axis: .vertical
             )
@@ -143,10 +150,24 @@ struct BoxView: View {
                 .font(.system(size: state.textSize + 1))
                 .lineLimit(1...5)
                 .focused($isInputFocused)
+            if !chat.turns.isEmpty { newChatButton }
             modelPicker
             sendButton
         }
         .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
+    }
+
+    private var newChatButton: some View {
+        Button(action: onNewChat) {
+            Image(systemName: "square.and.pencil")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .frame(width: 24, height: 24)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("New Chat (Cmd+N)")
+        .accessibilityLabel("New Chat")
     }
 
     private var modelPicker: some View {
@@ -179,7 +200,7 @@ struct BoxView: View {
         let isEmpty = state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let isActive = chat.isAnswering || !isEmpty
         return Button {
-            if chat.isAnswering { chat.stop() } else { state.submit(to: chat) }
+            if chat.isAnswering { onStop() } else { state.submit(to: chat) }
         } label: {
             Image(systemName: chat.isAnswering ? "stop.fill" : "arrow.up")
                 .font(.system(size: chat.isAnswering ? 9 : 12, weight: .semibold))
@@ -190,6 +211,7 @@ struct BoxView: View {
         }
         .buttonStyle(.plain)
         .disabled(!isActive)
+        .help(chat.isAnswering ? "Stop (Cmd+.)" : "Send (Return)")
         .accessibilityLabel(chat.isAnswering ? "Stop" : "Send")
     }
 }

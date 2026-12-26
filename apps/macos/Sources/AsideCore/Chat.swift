@@ -21,6 +21,7 @@ public struct Turn: Identifiable, Equatable {
     public let question: String
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
+    public internal(set) var wasStopped = false
 }
 
 /// The chat shown in the box. Use it from the main thread.
@@ -83,7 +84,15 @@ public final class Chat: ObservableObject {
         send(last.question)
     }
 
-    public func stop() {
+    /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
+    public func stop(shownCount: Int) {
+        guard isAnswering, let index = turns.indices.last else { return }
+        turns[index].answer = String(turns[index].answer.prefix(shownCount))
+        turns[index].wasStopped = true
+        stop()
+    }
+
+    private func stop() {
         guard isAnswering else { return }
         process?.interrupt()
         isAnswering = false

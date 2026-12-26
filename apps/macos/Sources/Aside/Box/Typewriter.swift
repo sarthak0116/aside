@@ -40,6 +40,6 @@ final class Typewriter: ObservableObject {
 
     /// One character at a time, and faster when far behind so long answers do not lag.
     static func nextCount(shown: Int, of total: Int) -> Int {
-        min(total, shown + 1 + max(0, total - shown) / 60)
+        min(total, shown + 1 + max(0, total - shown) / 30)
     }
 }
