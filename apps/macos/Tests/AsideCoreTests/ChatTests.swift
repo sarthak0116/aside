@@ -16,6 +16,7 @@ struct ChatTests {
         *hang*) text partial ;;
         *logout*) echo '{"type":"assistant","error":"authentication_failed"}'; result true api_error "Not logged in" ;;
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
+        *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
         *crash*) exit 1 ;;
         *) text Can; text berra; result false completed Canberra ;;
       esac
@@ -85,6 +86,24 @@ struct ChatTests {
         #expect(chat.turns[1].answer == "Canberra")
     }
 
+    @Test func remindsClaudeOfTheChatAfterARestart() async throws {
+        let chat = try makeChat()
+        for question in ["hello", "crash", "after the restart", "hello again"] {
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+        }
+        #expect(chat.turns.map(\.answer) == ["Canberra", "", "reminded", "Canberra"])
+    }
+
+    @Test func reminderKeepsTheNewestTurns() {
+        var turns = ["first", "second", "third"].map { Turn(question: $0) }
+        for index in turns.indices { turns[index].answer = "answer" }
+        let reminder = Chat.reminder(of: turns, limit: 60)
+        #expect(!reminder.contains("first"))
+        #expect(reminder.contains("User: second\n\nYou: answer\n\nUser: third"))
+        #expect(Chat.reminder(of: [Turn(question: "unanswered")]).isEmpty)
+    }
+
     @Test func retryReplacesTheFailedTurn() async throws {
         let chat = try makeChat()
         chat.send("offline")
@@ -119,5 +138,9 @@ struct ChatTests {
         while chat.isAnswering { try await Task.sleep(for: .milliseconds(50)) }
         #expect(chat.turns[0].answer.contains("Canberra"))
         #expect(chat.turns[1].answer.contains("Australia"))
+        chat.quit()
+        chat.send("Which city did you tell me? One word.")
+        while chat.isAnswering { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(chat.turns[2].answer.contains("Canberra"))
     }
 }
