@@ -17,7 +17,7 @@ final class BoxState: ObservableObject {
 }
 
 struct BoxView: View {
-    static let width: CGFloat = 640
+    static let width: CGFloat = 520
     private static let maxConversationHeight: CGFloat = 420
 
     @ObservedObject var chat: Chat
@@ -74,11 +74,14 @@ struct BoxView: View {
                     .font(.system(size: 17))
                     .lineLimit(1...6)
                     .focused($isInputFocused)
-                if !isNewChat { sendButton }
+                if !isNewChat {
+                    modelPicker
+                    sendButton
+                }
             }
             if isNewChat {
                 HStack {
-                    modelPicker
+                    modelPicker.padding(.leading, -4)
                     Spacer()
                     sendButton
                 }
@@ -110,7 +113,6 @@ struct BoxView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .padding(.leading, -4)
         .accessibilityLabel("Model: \(chat.model.name)")
     }
 
