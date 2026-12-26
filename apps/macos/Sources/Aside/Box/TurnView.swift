@@ -9,20 +9,20 @@ struct TurnView: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
             Text(turn.question)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color(nsColor: .secondaryLabelColor))
             ForEach(Array(AnswerBlock.parse(turn.answer).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .text(let text):
-                    Text(AnswerBlock.format(text)).font(.system(size: 15)).lineSpacing(4)
+                    Text(AnswerBlock.format(text)).font(.system(size: 13)).lineSpacing(3)
                 case .code(let language, let code):
                     CodeView(language: language, code: code)
                 }
             }
             if let status {
-                Text(status).font(.system(size: 15)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                Text(status).font(.system(size: 13)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, onRetry: onRetry)
@@ -37,7 +37,7 @@ private struct CodeView: View {
     let code: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(language).foregroundStyle(Color(nsColor: .secondaryLabelColor))
                 Spacer()
@@ -49,14 +49,14 @@ private struct CodeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: 11, weight: .medium))
             ScrollView(.horizontal) {
-                Text(code).font(.system(size: 13, design: .monospaced)).lineSpacing(5)
+                Text(code).font(.system(size: 12, design: .monospaced)).lineSpacing(3)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
-        .background(Color(nsColor: .labelColor).opacity(0.08), in: .rect(cornerRadius: 14))
+        .padding(EdgeInsets(top: 9, leading: 12, bottom: 10, trailing: 12))
+        .background(Color(nsColor: .labelColor).opacity(0.08), in: .rect(cornerRadius: 10))
         .padding(.vertical, 4)
     }
 }
@@ -71,14 +71,14 @@ private struct ProblemView: View {
                 Text(title).fontWeight(.semibold)
                 Text(message).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
-            .font(.system(size: 15))
+            .font(.system(size: 13))
             Spacer(minLength: 0)
             Button(action: act) {
                 Text(actionTitle)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Color(nsColor: .labelColor))
-                    .padding(.horizontal, 15)
-                    .frame(height: 32)
+                    .padding(.horizontal, 11)
+                    .frame(height: 26)
                     .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
                     .contentShape(.capsule)
             }

@@ -17,8 +17,8 @@ final class BoxState: ObservableObject {
 }
 
 struct BoxView: View {
-    static let width: CGFloat = 640
-    private static let maxConversationHeight: CGFloat = 420
+    static let width: CGFloat = 520
+    private static let maxConversationHeight: CGFloat = 320
 
     @ObservedObject var chat: Chat
     @ObservedObject var state: BoxState
@@ -45,12 +45,12 @@ struct BoxView: View {
 
     private var conversation: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 14) {
                 ForEach(chat.turns) { turn in
                     TurnView(turn: turn, status: status(of: turn), onRetry: chat.retry)
                 }
             }
-            .padding(EdgeInsets(top: 18, leading: 22, bottom: 20, trailing: 22))
+            .padding(EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16))
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.conversationHeight = $0 }
         }
@@ -66,25 +66,16 @@ struct BoxView: View {
     }
 
     private var composer: some View {
-        let isNewChat = chat.turns.isEmpty
-        return VStack(spacing: 20) {
-            HStack(spacing: 12) {
-                TextField(isNewChat ? "Ask Claude…" : "Ask a follow-up…", text: $state.draft, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 17))
-                    .lineLimit(1...6)
-                    .focused($isInputFocused)
-                if !isNewChat { sendButton }
-            }
-            if isNewChat {
-                HStack {
-                    modelPicker
-                    Spacer()
-                    sendButton
-                }
-            }
+        HStack(spacing: 8) {
+            TextField(chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…", text: $state.draft, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14))
+                .lineLimit(1...5)
+                .focused($isInputFocused)
+            modelPicker
+            sendButton
         }
-        .padding(EdgeInsets(top: isNewChat ? 20 : 16, leading: 22, bottom: 16, trailing: 16))
+        .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
     }
 
     private var modelPicker: some View {
@@ -95,14 +86,14 @@ struct BoxView: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Text(chat.model.name)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: 11, weight: .medium))
             .foregroundStyle(Color(nsColor: .labelColor))
-            .padding(.horizontal, 12)
-            .frame(height: 30)
+            .padding(.horizontal, 9)
+            .frame(height: 24)
             .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
             .contentShape(.capsule)
         }
@@ -110,7 +101,6 @@ struct BoxView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .padding(.leading, -4)
         .accessibilityLabel("Model: \(chat.model.name)")
     }
 
@@ -121,9 +111,9 @@ struct BoxView: View {
             if chat.isAnswering { chat.stop() } else { state.submit(to: chat) }
         } label: {
             Image(systemName: chat.isAnswering ? "stop.fill" : "arrow.up")
-                .font(.system(size: chat.isAnswering ? 11 : 14, weight: .semibold))
+                .font(.system(size: chat.isAnswering ? 9 : 12, weight: .semibold))
                 .foregroundStyle(Color(nsColor: isActive ? .windowBackgroundColor : .secondaryLabelColor))
-                .frame(width: 32, height: 32)
+                .frame(width: 26, height: 26)
                 .background(Color(nsColor: .labelColor).opacity(isActive ? 1 : 0.08), in: .circle)
                 .contentShape(.circle)
         }
