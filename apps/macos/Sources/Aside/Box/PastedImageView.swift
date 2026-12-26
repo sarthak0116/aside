@@ -36,6 +36,12 @@ struct PastedImagePreview: View {
 extension NSPasteboard {
     /// The image to attach, or nil if the clipboard should be pasted as text.
     var imageSource: CGImageSource? {
+        // macOS can ask for permission when an app reads the clipboard, so look only at the types first.
+        let types = types ?? []
+        let readable = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
+        let imageType = types.first { readable.contains($0.rawValue) }
+        guard types.contains(.fileURL) || imageType != nil else { return nil }
+
         let imageFiles: [ReadingOptionKey: Any] = [
             .urlReadingFileURLsOnly: true,
             .urlReadingContentsConformToTypes: [UTType.image.identifier],
@@ -45,10 +51,15 @@ extension NSPasteboard {
             return CGImageSourceCreateWithURL(file as CFURL, nil)
         }
         // For any other file, the image is only a picture of its icon.
-        guard let types, !types.contains(.fileURL), (string(forType: .string) ?? "").isEmpty else { return nil }
-        let readable = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
-        return types.first { readable.contains($0.rawValue) }
-            .flatMap(data(forType:))
-            .flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+        guard !types.contains(.fileURL), let imageType else { return nil }
+        // Browsers copy an image together with its address. Any other text is what the user wants to paste.
+        let text = (string(forType: .string) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty || Self.isWebAddress(text) else { return nil }
+        return data(forType: imageType).flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+    }
+
+    private static func isWebAddress(_ text: String) -> Bool {
+        guard !text.contains(where: \.isWhitespace), let url = URL(string: text) else { return false }
+        return ["http", "https"].contains(url.scheme?.lowercased()) && url.host() != nil
     }
 }

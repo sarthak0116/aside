@@ -52,6 +52,43 @@ struct PasteImageTests {
         })
     }
 
+    /// Browsers copy an image together with its address.
+    @Test func anImageWinsOverItsWebAddress() {
+        func imageWins(over text: String) -> Bool {
+            hasImage {
+                $0.setData(Self.png, forType: .png)
+                $0.setString(text, forType: .string)
+            }
+        }
+        #expect(imageWins(over: "https://example.com/chart.png?size=2"))
+        #expect(imageWins(over: "HTTP://example.com/chart.png\n"))
+        #expect(!imageWins(over: "See https://example.com/chart.png"))
+        #expect(!imageWins(over: "https://example.com/a.png\nhttps://example.com/b.png"))
+        #expect(!imageWins(over: "https://example.com/a.png is broken"))
+        #expect(!imageWins(over: "https:"))
+        #expect(!imageWins(over: "file:///chart.png"))
+        #expect(!hasImage { $0.setString("https://example.com/chart.png", forType: .string) })
+    }
+
+    /// macOS can ask for permission when an app reads the clipboard, so plain text is left to the text field.
+    @Test func doesNotReadPlainText() {
+        final class Owner: NSObject {
+            var wasRead = false
+            @objc func pasteboard(_ sender: NSPasteboard, provideDataForType type: NSPasteboard.PasteboardType) {
+                wasRead = true
+                sender.setString("text", forType: type)
+            }
+        }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let owner = Owner()
+        pasteboard.declareTypes([.string], owner: owner)
+        #expect(pasteboard.imageSource == nil)
+        #expect(!owner.wasRead)
+        #expect(pasteboard.string(forType: .string) == "text")
+        #expect(owner.wasRead)
+    }
+
     @Test func onlyImageFilesWinOverTheirName() throws {
         #expect(try hasImage(copyingFile: "chart.png", Self.png))
         #expect(try !hasImage(copyingFile: "notes.txt", Data("text".utf8)))
