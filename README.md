@@ -38,4 +38,10 @@ The menu bar icon has options to change the shortcut and start Aside at login.
 
 Other settings are in a file. See [Settings](docs/settings.md).
 
+## Ask about selected text
+
+Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.
+
+To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
+
 Aside is an unofficial project and is not affiliated with Anthropic.

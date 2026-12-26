@@ -58,6 +58,12 @@ final class BoxController {
         state.openCount += 1
     }
 
+    /// Shows the box with the selected text above the input. Nothing is sent until the user asks something.
+    func show(_ quote: Quote) {
+        chat.quote = quote
+        show()
+    }
+
     func toggle() {
         if panel.isVisible, panel.isKeyWindow {
             panel.orderOut(nil)

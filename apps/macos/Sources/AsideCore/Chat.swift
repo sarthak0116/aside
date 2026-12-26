@@ -19,6 +19,7 @@ public enum Problem: Equatable {
 public struct Turn: Identifiable, Equatable {
     public let id = UUID()
     public let question: String
+    public internal(set) var quote: Quote?
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
     public internal(set) var wasStopped = false
@@ -32,6 +33,8 @@ public final class Chat: ObservableObject {
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
     }
+    /// Goes with the next question. It is never sent on its own.
+    @Published public var quote: Quote?
 
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
@@ -58,20 +61,26 @@ public final class Chat: ObservableObject {
     public func send(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering else { return }
+        let quote = quote
+        self.quote = nil
+        ask(question, about: quote)
+    }
 
+    private func ask(_ question: String, about quote: Quote?) {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
-        turns.append(Turn(question: question))
+        let turn = Turn(question: question, quote: quote)
+        turns.append(turn)
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
             return
         }
         isAnswering = true
         unfinished += 1
-        process.ask(reminder + question)
+        process.ask(reminder + turn.prompt)
         needsReminder = false
     }
 
@@ -81,7 +90,7 @@ public final class Chat: ObservableObject {
         let needsRestart = last.problem == .loggedOut
         turns.removeLast()
         if needsRestart { quit() }
-        send(last.question)
+        ask(last.question, about: last.quote)
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -102,6 +111,7 @@ public final class Chat: ObservableObject {
     public func startNewChat() {
         quit()
         turns = []
+        quote = nil
         start()
     }
 
@@ -130,7 +140,7 @@ public final class Chat: ObservableObject {
         var parts: [String] = []
         var count = 0
         for turn in turns.reversed() where !turn.answer.isEmpty {
-            let part = "User: \(turn.question)\n\nYou: \(turn.answer)"
+            let part = "User: \(turn.prompt)\n\nYou: \(turn.answer)"
             count += part.count
             if count > limit { break }
             parts.insert(part, at: 0)

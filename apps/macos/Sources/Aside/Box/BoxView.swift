@@ -44,6 +44,9 @@ struct BoxView: View {
                 conversation
                 Color(nsColor: .separatorColor).frame(height: 1)
             }
+            if let quote = chat.quote {
+                QuoteView(quote: quote, textSize: state.textSize) { chat.quote = nil }
+            }
             composer
         }
         .frame(width: Self.width)
