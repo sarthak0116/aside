@@ -1,20 +1,36 @@
 import AppKit
 import AsideCore
+import Combine
 import ServiceManagement
+import UniformTypeIdentifiers
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let chat = Chat()
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let store = SettingsStore()
+    private lazy var chat = Chat(model: store.settings.model)
     private lazy var box = BoxController(chat: chat)
     private lazy var globalShortcut = GlobalShortcut { [weak self] in self?.box.toggle() }
-    private var shortcut = Shortcut.load()
+    /// The shortcut macOS accepted, which can differ from the settings.
+    private var shortcut: Shortcut?
+    private var subscriptions: Set<AnyCancellable> = []
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
         statusItem.button?.image = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: "Aside")
-        statusItem.menu = makeStatusMenu()
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
         chat.prepare()
-        if !globalShortcut.register(shortcut) { showShortcutProblem(shortcut) }
+
+        // Published values arrive before they are stored, so wait for the next turn of the main queue.
+        store.$settings.receive(on: DispatchQueue.main).sink { [weak self] in self?.apply($0) }
+            .store(in: &subscriptions)
+        store.$problem.compactMap { $0 }.receive(on: DispatchQueue.main).sink { [weak self] in
+            self?.showAlert("There's a problem in settings.json", $0 + "\n\nAside is using the last working value.")
+        }.store(in: &subscriptions)
+        chat.$model.dropFirst().receive(on: DispatchQueue.main).sink { [store] model in
+            store.update { $0.model = model }
+        }.store(in: &subscriptions)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -27,6 +43,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    private func apply(_ settings: AsideCore.Settings) {
+        if chat.model != settings.model { chat.model = settings.model }
+        if shortcut != settings.shortcut { use(settings.shortcut) }
+        box.apply(settings)
+    }
+
+    /// Switches to a new shortcut, or keeps the old one if macOS refuses it.
+    @discardableResult
+    private func use(_ new: Shortcut) -> Bool {
+        if globalShortcut.register(new) {
+            shortcut = new
+            return true
+        }
+        if let shortcut { globalShortcut.register(shortcut) }
+        showAlert("\(new.title) can't be used", "Another app may be using it. Choose Change Shortcut from the Aside menu to pick another.")
+        return false
+    }
+
+    @objc private func openSettings() {
+        // Use the text editor, because .json files often open in a browser or Xcode.
+        let editor = NSWorkspace.shared.urlForApplication(toOpen: UTType.plainText)
+            ?? URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+        NSWorkspace.shared.open([store.file], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+    }
+
     @objc private func openBox() { box.show() }
 
     @objc private func startNewChat() {
@@ -37,15 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func changeShortcut() {
         // Stop listening first, or pressing the current shortcut would open the box.
         globalShortcut.unregister()
-        let new = ShortcutRecorder.run(current: shortcut) ?? shortcut
-        if globalShortcut.register(new) {
-            shortcut = new
-            new.save()
-        } else {
-            globalShortcut.register(shortcut)
-            showShortcutProblem(new)
-        }
-        statusItem.menu = makeStatusMenu()
+        let old = shortcut ?? store.settings.shortcut
+        let new = ShortcutRecorder.run(current: old) ?? old
+        if use(new) { store.update { $0.shortcut = new } }
     }
 
     @objc private func toggleStartAtLogin() {
@@ -54,36 +89,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try SMAppService.mainApp.unregister()
             } else {
                 try SMAppService.mainApp.register()
+                if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             }
         } catch {
             NSApp.activate()
             NSAlert(error: error).runModal()
         }
-        statusItem.menu = makeStatusMenu()
     }
 
-    private func showShortcutProblem(_ shortcut: Shortcut) {
+    private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert()
-        alert.messageText = "\(shortcut.title) can't be used"
-        alert.informativeText = "Another app may be using it. Choose Change Shortcut from the Aside menu to pick another."
+        alert.messageText = title
+        alert.informativeText = message
         NSApp.activate()
         alert.runModal()
     }
 
-    private func makeStatusMenu() -> NSMenu {
-        let menu = NSMenu()
+    /// Builds the menu each time it opens, so ticks and titles are always current.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
         let open = menu.addItem(withTitle: "Open Aside", action: #selector(openBox), keyEquivalent: "")
         open.target = self
-        open.badge = NSMenuItemBadge(string: shortcut.title)
+        open.badge = shortcut.map { NSMenuItemBadge(string: $0.title) }
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
         let login = menu.addItem(withTitle: "Start at Login", action: #selector(toggleStartAtLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-        return menu
     }
 
     /// Never visible, because Aside has no menu bar of its own. It makes Cmd+N, Cmd+C and similar keys work.

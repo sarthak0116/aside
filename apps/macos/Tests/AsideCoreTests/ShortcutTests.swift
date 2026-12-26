@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Testing
-@testable import Aside
+@testable import AsideCore
 
 struct ShortcutTests {
     private func press(_ keyCode: Int, _ flags: NSEvent.ModifierFlags) throws -> Shortcut? {
@@ -20,6 +20,7 @@ struct ShortcutTests {
     @Test func recordsKeyWithModifiers() throws {
         let shortcut = try #require(try press(kVK_Space, [.command, .control]))
         #expect(shortcut.title == "Control+Cmd+Space")
+        #expect(shortcut.text == "control+cmd+space")
         #expect(shortcut.carbonModifiers == UInt32(cmdKey | controlKey))
     }
 
@@ -28,11 +29,11 @@ struct ShortcutTests {
         #expect(try press(kVK_ANSI_K, [.shift]) == nil)
     }
 
-    @Test func savesAndLoads() throws {
-        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
-        #expect(Shortcut.load(from: defaults) == .standard)
-        let shortcut = try #require(try press(kVK_Space, .control))
-        shortcut.save(to: defaults)
-        #expect(Shortcut.load(from: defaults) == shortcut)
+    @Test func readsText() {
+        #expect(Shortcut(text: "Alt + Shift + SPACE") == .standard)
+        #expect(Shortcut(text: "cmd+f5")?.title == "Cmd+F5")
+        for text in ["", "space", "shift+a", "cmd+", "cmd+banana", "hyper+a"] {
+            #expect(Shortcut(text: text) == nil, "\(text)")
+        }
     }
 }

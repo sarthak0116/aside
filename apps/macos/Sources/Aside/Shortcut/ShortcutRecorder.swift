@@ -1,4 +1,5 @@
 import AppKit
+import AsideCore
 
 /// Asks the user to press a new shortcut.
 enum ShortcutRecorder {

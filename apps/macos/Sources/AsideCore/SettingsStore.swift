@@ -1,0 +1,89 @@
+import Combine
+import Foundation
+
+/// Keeps the settings and the settings file the same, in both directions. Use it from the main thread.
+public final class SettingsStore: ObservableObject {
+    @Published public private(set) var settings = Settings()
+    /// What is wrong with the file, or nil.
+    @Published public private(set) var problem: String?
+
+    public let file: URL
+    private var folderWatcher: DispatchSourceFileSystemObject?
+    private var fileWatcher: DispatchSourceFileSystemObject?
+    private var pendingLoad: DispatchWorkItem?
+
+    public static var defaultFile: URL {
+        URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".config/aside/settings.json")
+    }
+
+    public init(file: URL = defaultFile) {
+        self.file = file
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: file.path) { save() }
+        load()
+        // Some editors replace the file and others write into it, so watch both the folder and the file.
+        folderWatcher = watch(file.deletingLastPathComponent())
+        fileWatcher = watch(file)
+    }
+
+    public func update(_ change: (inout Settings) -> Void) {
+        var new = settings
+        change(&new)
+        guard new != settings else { return }
+        settings = new
+        save()
+    }
+
+    private func load() {
+        // The file is briefly missing while some editors save.
+        guard let data = try? Data(contentsOf: file) else { return }
+        let result = Settings.read(data, current: settings)
+        let newProblem = result.problems.isEmpty ? nil : result.problems.joined(separator: "\n")
+        if result.settings != settings { settings = result.settings }
+        if newProblem != problem { problem = newProblem }
+    }
+
+    private func save() {
+        var json: [String: Any] = [:]
+        if let data = try? Data(contentsOf: file) {
+            // Never overwrite a file the user is still fixing.
+            guard let existing = Settings.parse(data) else { return }
+            json = existing
+        }
+        // Merging keeps settings that this version does not know.
+        json.merge(settings.json) { $1 }
+        guard let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return }
+        // Resolving keeps the link when the file is a symlink into a dotfiles folder.
+        try? (data + Data("\n".utf8)).write(to: file.resolvingSymlinksInPath(), options: .atomic)
+    }
+
+    private func watch(_ url: URL) -> DispatchSourceFileSystemObject? {
+        let descriptor = open(url.path, O_EVTONLY)
+        guard descriptor >= 0 else { return nil }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor, eventMask: [.write, .extend, .delete, .rename], queue: .main
+        )
+        source.setEventHandler { [weak self] in self?.loadSoon() }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+        return source
+    }
+
+    /// Waits a moment so a half-written file is not read.
+    private func loadSoon() {
+        pendingLoad?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            fileWatcher?.cancel()
+            fileWatcher = watch(file)
+            load()
+        }
+        pendingLoad = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
+    }
+
+    deinit {
+        folderWatcher?.cancel()
+        fileWatcher?.cancel()
+    }
+}

@@ -26,7 +26,7 @@ struct ChatTests {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
-        return Chat(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)), findClaude: { file })
+        return Chat(findClaude: { file })
     }
 
     private func wait(for condition: () -> Bool) async throws {
@@ -95,7 +95,7 @@ struct ChatTests {
     }
 
     @Test func reportsMissingClaude() throws {
-        let chat = Chat(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)), findClaude: { nil })
+        let chat = Chat(findClaude: { nil })
         chat.send("hello")
         #expect(chat.turns[0].problem == .notInstalled)
         #expect(!chat.isAnswering)
@@ -112,7 +112,7 @@ struct ChatTests {
     /// Uses the real `claude` and your plan. Run with `ASIDE_LIVE=1 swift test`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ASIDE_LIVE"] == "1"))
     func realClaudeRemembersTheChat() async throws {
-        let chat = Chat(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+        let chat = Chat()
         chat.send("What is the capital of Australia? One word.")
         while chat.isAnswering { try await Task.sleep(for: .milliseconds(50)) }
         chat.send("Which country did I ask about? One word.")

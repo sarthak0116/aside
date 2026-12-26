@@ -6,11 +6,12 @@ import SwiftUI
 final class BoxController {
     private let chat: Chat
     private let state = BoxState()
+    private let typewriter = Typewriter()
     private let panel: BoxPanel
 
     init(chat: Chat) {
         self.chat = chat
-        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state, typewriter: Typewriter()))
+        let hostingView = NSHostingView(rootView: BoxView(chat: chat, state: state, typewriter: typewriter))
         // The panel follows the content's height, so the content must not size the panel itself.
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
@@ -19,6 +20,10 @@ final class BoxController {
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             DispatchQueue.main.async { self?.resize(to: height) }
         }
+    }
+
+    func apply(_ settings: AsideCore.Settings) {
+        typewriter.isEnabled = settings.typingAnimation
     }
 
     func show() {
