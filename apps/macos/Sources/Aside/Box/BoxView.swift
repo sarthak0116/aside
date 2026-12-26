@@ -4,6 +4,8 @@ import SwiftUI
 /// View state lives here because `@State` needs a macro that ships only with full Xcode.
 final class BoxState: ObservableObject {
     @Published var draft = ""
+    @Published var textSize = 13.0
+    @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
     let reader = ReadingPosition()
     /// Goes up each time the box opens, so the input can take focus.
@@ -19,6 +21,7 @@ final class BoxState: ObservableObject {
 
 struct BoxView: View {
     static let width: CGFloat = 520
+    static let cornerRadius: CGFloat = 20
     private static let maxConversationHeight: CGFloat = 320
     private static let conversationSpace = "conversation"
 
@@ -26,6 +29,8 @@ struct BoxView: View {
     @ObservedObject var state: BoxState
     @ObservedObject var typewriter: Typewriter
     @ObservedObject var reader: ReadingPosition
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -40,6 +45,8 @@ struct BoxView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.onHeightChange($0) }
         .frame(maxHeight: .infinity, alignment: .top)
+        // Clear glass over a busy screen makes text hard to read.
+        .background(Color(nsColor: .windowBackgroundColor).opacity(tint), in: .rect(cornerRadius: Self.cornerRadius))
         .onChange(of: state.openCount) { isInputFocused = true }
         .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
         .onChange(of: chat.turns.last?.id) { reader.startTurn() }
@@ -47,6 +54,10 @@ struct BoxView: View {
             // Answers can contain any link. Only open web pages.
             ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
         })
+    }
+
+    private var tint: Double {
+        contrast == .increased || reduceTransparency ? max(state.glassTint, 0.85) : state.glassTint
     }
 
     private var conversation: some View {
@@ -57,6 +68,7 @@ struct BoxView: View {
                         turn: turn,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
+                        textSize: state.textSize,
                         onRetry: chat.retry
                     )
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(Self.conversationSpace)).minY }) {
@@ -113,9 +125,15 @@ struct BoxView: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
-            TextField(chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…", text: $state.draft, axis: .vertical)
+            TextField(
+                "Question",
+                text: $state.draft,
+                prompt: Text(chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…")
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
+                axis: .vertical
+            )
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.system(size: state.textSize + 1))
                 .lineLimit(1...5)
                 .focused($isInputFocused)
             modelPicker

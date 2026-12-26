@@ -83,6 +83,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if use(new) { store.update { $0.shortcut = new } }
     }
 
+    @objc private func makeTextBigger() { setTextSize(store.settings.textSize + 1) }
+    @objc private func makeTextSmaller() { setTextSize(store.settings.textSize - 1) }
+    @objc private func resetTextSize() { setTextSize(AsideCore.Settings().textSize) }
+
+    private func setTextSize(_ size: Double) {
+        let sizes = AsideCore.Settings.textSizes
+        store.update { $0.textSize = min(max(size, sizes.lowerBound), sizes.upperBound) }
+    }
+
     @objc private func toggleStartAtLogin() {
         do {
             if SMAppService.mainApp.status == .enabled {
@@ -126,6 +135,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMainMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "n").target = self
+        // Cmd+= is the same key as Cmd++ without Shift.
+        for key in ["+", "="] {
+            menu.addItem(withTitle: "Bigger Text", action: #selector(makeTextBigger), keyEquivalent: key).target = self
+        }
+        menu.addItem(withTitle: "Smaller Text", action: #selector(makeTextSmaller), keyEquivalent: "-").target = self
+        menu.addItem(withTitle: "Default Text Size", action: #selector(resetTextSize), keyEquivalent: "0").target = self
         menu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         menu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
         menu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")

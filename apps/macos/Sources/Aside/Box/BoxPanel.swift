@@ -23,7 +23,7 @@ final class BoxPanel: NSPanel {
         animationBehavior = .utilityWindow
 
         let glass = NSGlassEffectView()
-        glass.cornerRadius = 20
+        glass.cornerRadius = BoxView.cornerRadius
         glass.contentView = content
         contentView = glass
     }

@@ -42,6 +42,19 @@ struct SettingsTests {
         #expect(result.problems.count == 2)
     }
 
+    @Test func checksNumbers() {
+        func read(_ json: String) -> (settings: Settings, problems: [String]) {
+            Settings.read(Data(json.utf8), current: Settings())
+        }
+        let good = read(#"{"glassTint": 1, "textSize": 16}"#)
+        #expect(good.settings.glassTint == 1)
+        #expect(good.settings.textSize == 16)
+        #expect(good.problems.isEmpty)
+        let bad = read(#"{"glassTint": true, "textSize": 40}"#)
+        #expect(bad.settings == Settings())
+        #expect(bad.problems.count == 2)
+    }
+
     @Test func acceptsCurlyQuotes() {
         #expect(Settings.read(Data("{“model”: “opus”}".utf8), current: Settings()).settings.model == .opus)
     }
