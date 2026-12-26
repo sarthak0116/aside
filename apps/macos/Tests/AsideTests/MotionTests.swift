@@ -103,3 +103,16 @@ struct SendingTests {
         #expect(state.flight.progress == 1)
     }
 }
+
+@MainActor
+struct SymbolTests {
+    @Test func standsStillWithReduceMotion() {
+        let symbol = SymbolView()
+        symbol.show(.searching, size: 13)
+        symbol.play(reduceMotion: false)
+        #expect(symbol.layer?.animation(forKey: "loop") != nil)
+        symbol.play(reduceMotion: true)
+        #expect(symbol.layer?.animation(forKey: "loop") == nil)
+        #expect(symbol.layer?.contents != nil)
+    }
+}

@@ -7,7 +7,7 @@ struct TurnView: View {
     let turn: Turn
     /// The part of the answer typed out so far.
     let answer: String
-    let status: String?
+    let status: Status?
     let textSize: Double
     let isFinished: Bool
     let flight: Flight
@@ -34,19 +34,22 @@ struct TurnView: View {
                 }
             }
             if let status {
-                Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
+                StatusView(status: status, textSize: textSize)
                     .opacity(flight.progress)
                     .followsFlight(flight)
+                    .transition(.makingRoom)
             }
             if isFinished, !turn.answer.isEmpty {
                 CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
+                    .transition(.appearing)
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, onRetry: onRetry)
                     .opacity(flight.progress)
                     .followsFlight(flight)
+                    .transition(.appearing)
             }
         }
         .textSelection(.enabled)

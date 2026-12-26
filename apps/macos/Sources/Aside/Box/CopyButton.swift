@@ -28,6 +28,8 @@ struct CopyButton: View {
             Text(copier.copiedID == id ? "Copied" : "Copy")
                 .font(.system(size: textSize - 2, weight: .medium))
                 .foregroundStyle(Color(nsColor: .labelColor))
+                .contentTransition(.opacity)
+                .animation(Motion.fading, value: copier.copiedID == id)
                 .frame(minHeight: 24)
                 .contentShape(.rect)
         }

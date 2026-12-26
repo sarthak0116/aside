@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Every duration and curve in the box, so all movement feels like one family. Nothing bounces.
+/// Every duration and curve in the box, so all movement feels like one family. Nothing bounces, and only
+/// a status repeats.
 enum Motion {
     static let open = 0.16
     /// How long the box stays hidden first. An animation needs a frame or two to reach the screen.
@@ -9,6 +10,8 @@ enum Motion {
     /// Sending a question and growing or shrinking the box. They share a duration because they happen together.
     static let move = 0.26
     static let fade = 0.12
+    /// How long each picture of a status symbol takes.
+    static let statusStep = 0.6
     /// macOS fades the box out itself, because of its animationBehavior. This is how long that takes.
     static let systemClose = 0.17
 
@@ -32,6 +35,10 @@ enum Motion {
 extension AnyTransition {
     /// Carries its own animation, so nothing around it starts to move.
     static let appearing = AnyTransition.opacity.animation(Motion.fading)
+    /// Twice as fast on the way out, because the first words of the answer take its place.
+    static let makingRoom = AnyTransition.asymmetric(
+        insertion: .appearing, removal: .opacity.animation(Motion.fading.speed(2))
+    )
 }
 
 /// A height that moves smoothly to its newest target.

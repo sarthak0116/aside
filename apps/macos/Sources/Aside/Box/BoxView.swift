@@ -120,7 +120,7 @@ struct BoxView: View {
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
                         textSize: state.textSize,
-                        isFinished: turn.id != chat.turns.last?.id || !chat.isAnswering,
+                        isFinished: turn.id != chat.turns.last?.id || !(chat.isAnswering || isTyping),
                         flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),
                         copier: state.copier,
                         onRetry: chat.retry
@@ -151,11 +151,12 @@ struct BoxView: View {
                 // Fades the last lines, so the button below stays readable.
                 LinearGradient(colors: [.black, reader.hasMoreBelow ? .clear : .black], startPoint: .top, endPoint: .bottom)
                     .frame(height: 48)
+                    .animation(Motion.fading, value: reader.hasMoreBelow)
             }
             .modifier(MaskRoom(animatableData: state.flight.progress, height: state.composerHeight))
         }
         .overlay(alignment: .bottom) {
-            if reader.hasMoreBelow { moreButton }
+            if reader.hasMoreBelow { moreButton.transition(.appearing) }
         }
     }
 
@@ -174,12 +175,14 @@ struct BoxView: View {
         .padding(.bottom, 8)
     }
 
-    private func status(of turn: Turn) -> String? {
-        if turn.wasStopped { return "Stopped" }
+    /// The whole answer can arrive before it is typed out.
+    private var isTyping: Bool { typewriter.shownCount < chat.turns.last?.answer.count ?? 0 }
+
+    private func status(of turn: Turn) -> Status? {
+        if turn.wasStopped { return .stopped }
         guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
-        if chat.isSearching { return "Searching the web…" }
-        // Checking the typed text, not the received text, avoids a moment with neither.
-        return typewriter.visibleAnswer(of: turn).isEmpty ? "Thinking…" : nil
+        if chat.isSearching { return .searching }
+        return turn.answer.isEmpty ? .thinking : nil
     }
 
     private var composer: some View {
@@ -255,6 +258,10 @@ struct BoxView: View {
                 .foregroundStyle(Color(nsColor: isActive ? .windowBackgroundColor : .secondaryLabelColor))
                 .frame(width: 26, height: 26)
                 .background(Color(nsColor: .labelColor).opacity(isActive ? 1 : 0.08), in: .circle)
+                .contentTransition(.opacity)
+                .animation(Motion.fading, value: [isActive, chat.isAnswering])
+                // Only the look fades. The button stays in line with the rest of the row.
+                .geometryGroup()
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)

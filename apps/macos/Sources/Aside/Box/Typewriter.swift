@@ -23,6 +23,8 @@ final class Typewriter: ObservableObject {
             // Common mode keeps the typing going while the user scrolls.
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
+            // The first character replaces "Thinking…" at once, so there is never a moment with neither.
+            if shownCount == 0 { type() }
         }
     }
 

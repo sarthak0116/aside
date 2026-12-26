@@ -8,6 +8,7 @@ struct ChatTests {
     private static let fakeClaude = #"""
     #!/bin/sh
     text() { echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"'"$1"'"}}}'; }
+    block() { echo '{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"'"$1"'"}}}'; }
     result() { echo '{"type":"result","is_error":'"$1"',"terminal_reason":"'"$2"'","result":"'"$3"'"}'; }
     while read -r line; do
       case "$line" in
@@ -15,6 +16,7 @@ struct ChatTests {
         *set_model*) ;;
         *hang*) text partial ;;
         *logout*) echo '{"type":"assistant","error":"authentication_failed"}'; result true api_error "Not logged in" ;;
+        *search*) block server_tool_use; block text; text found; result false completed found ;;
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
         *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
         *crash*) exit 1 ;;
@@ -44,6 +46,18 @@ struct ChatTests {
         try await wait { !chat.isAnswering }
         #expect(chat.turns.map(\.question) == ["capital of australia?", "again"])
         #expect(chat.turns.map(\.answer) == ["Canberra", "Canberra"])
+    }
+
+    @Test func searchesUntilTheFirstWordsArrive() async throws {
+        let chat = try makeChat()
+        var answers: [String] = []
+        let subscription = chat.$isSearching.removeDuplicates().dropFirst().sink { _ in
+            answers.append(chat.turns[0].answer)
+        }
+        defer { subscription.cancel() }
+        chat.send("search")
+        try await wait { !chat.isAnswering }
+        #expect(answers == ["", "found"])
     }
 
     @Test func ignoresEmptyQuestions() throws {
