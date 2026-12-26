@@ -172,7 +172,8 @@ public final class Chat: ObservableObject {
     private func handleExit(of sender: ClaudeProcess) {
         guard sender === process else { return }
         if isAnswering, let index = turns.indices.last, turns[index].problem == nil {
-            turns[index].problem = .other("Claude stopped unexpectedly.")
+            let message = ["Claude stopped unexpectedly.", sender.lastError].compactMap { $0 }
+            turns[index].problem = .other(message.joined(separator: "\n"))
         }
         quit()
     }
