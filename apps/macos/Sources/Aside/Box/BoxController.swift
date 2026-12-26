@@ -28,6 +28,12 @@ final class BoxController {
         state.glassTint = settings.glassTint
     }
 
+    func copyLastAnswer() {
+        let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
+        guard let turn = finished.last(where: { !$0.answer.isEmpty }) else { return }
+        state.copier.copy(turn.answer, id: "\(turn.id)")
+    }
+
     func show() {
         chat.prepare()
         if !panel.isVisible { moveToActiveScreen() }
