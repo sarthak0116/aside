@@ -52,6 +52,66 @@ struct ChatTests {
         #expect(chat.turns.isEmpty)
     }
 
+    @Test func bringsBackTheLastChatAndRemindsClaudeOnce() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        #expect(chat.turns.isEmpty)
+        // Starting a process changes this, so it shows whether New Chat's process is used again.
+        let startedAt = chat.startedAt
+        chat.bringBackLastChat()
+        #expect(chat.lastChat.isEmpty)
+        for question in ["next", "again"] {
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+        }
+        #expect(chat.turns.map(\.question) == ["hello", "next", "again"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded", "Canberra"])
+        #expect(chat.startedAt == startedAt)
+    }
+
+    @Test func newChatStopsTheAnswerItKeeps() async throws {
+        let chat = try makeChat()
+        chat.send("hang")
+        try await wait { chat.turns[0].answer == "partial" }
+        chat.startNewChat(shownCount: 4)
+        chat.bringBackLastChat()
+        #expect(!chat.isAnswering)
+        #expect(chat.turns[0].wasStopped)
+        #expect(chat.turns[0].answer == "part")
+    }
+
+    @Test func keepsTheLastChatUntilTheNextQuestion() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        // An empty chat must not replace it, and neither must an empty question.
+        chat.startNewChat()
+        chat.send(" ")
+        #expect(chat.lastChat.map(\.question) == ["hello"])
+        chat.send("next")
+        #expect(chat.lastChat.isEmpty)
+        chat.bringBackLastChat()
+        #expect(chat.turns.map(\.question) == ["next"])
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[0].answer == "Canberra")
+    }
+
+    @Test func bringsBackTheLastChatOnANewDay() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        chat.startedAt = .distantPast
+        chat.bringBackLastChat()
+        #expect(Calendar.current.isDateInToday(chat.startedAt))
+        chat.send("next")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
+    }
+
     @Test func stopKeepsPartialAnswerAndDropsLateText() async throws {
         let chat = try makeChat()
         chat.send("hang")
