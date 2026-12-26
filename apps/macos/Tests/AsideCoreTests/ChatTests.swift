@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import AsideCore
+
+/// These tests run a small script in place of `claude`, so they need no login or network.
+@MainActor
+struct ChatTests {
+    private static let fakeClaude = #"""
+    #!/bin/sh
+    text() { echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"'"$1"'"}}}'; }
+    result() { echo '{"type":"result","is_error":'"$1"',"terminal_reason":"'"$2"'","result":"'"$3"'"}'; }
+    while read -r line; do
+      case "$line" in
+        *interrupt*) text late; result true aborted_streaming "" ;;
+        *set_model*) ;;
+        *hang*) text partial ;;
+        *logout*) echo '{"type":"assistant","error":"authentication_failed"}'; result true api_error "Not logged in" ;;
+        *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
+        *crash*) exit 1 ;;
+        *) text Can; text berra; result false completed Canberra ;;
+      esac
+    done
+    """#
+
+    private func makeChat() throws -> Chat {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        return Chat(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)), findClaude: { file })
+    }
+
+    private func wait(for condition: () -> Bool) async throws {
+        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(condition())
+    }
+
+    @Test func answersAndTakesFollowUps() async throws {
+        let chat = try makeChat()
+        chat.send("  capital of australia? ")
+        #expect(chat.isAnswering)
+        try await wait { !chat.isAnswering }
+        chat.send("again")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["capital of australia?", "again"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "Canberra"])
+    }
+
+    @Test func ignoresEmptyQuestions() throws {
+        let chat = try makeChat()
+        chat.send(" \n ")
+        #expect(chat.turns.isEmpty)
+    }
+
+    @Test func stopKeepsPartialAnswerAndDropsLateText() async throws {
+        let chat = try makeChat()
+        chat.send("hang")
+        try await wait { chat.turns[0].answer == "partial" }
+        chat.stop()
+        #expect(!chat.isAnswering)
+        chat.send("next")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["partial", "Canberra"])
+        #expect(chat.turns.allSatisfy { $0.problem == nil })
+    }
+
+    @Test func reportsProblems() async throws {
+        for (question, problem) in [
+            ("logout", Problem.loggedOut),
+            ("offline", .offline),
+            ("crash", .other("Claude stopped unexpectedly.")),
+        ] {
+            let chat = try makeChat()
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+            #expect(chat.turns[0].problem == problem)
+        }
+    }
+
+    @Test func worksAgainAfterCrash() async throws {
+        let chat = try makeChat()
+        chat.send("crash")
+        try await wait { !chat.isAnswering }
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[1].answer == "Canberra")
+    }
+
+    @Test func retryReplacesTheFailedTurn() async throws {
+        let chat = try makeChat()
+        chat.send("offline")
+        try await wait { !chat.isAnswering }
+        chat.retry()
+        #expect(chat.turns.count == 1)
+        #expect(chat.turns[0].problem == nil)
+    }
+
+    @Test func reportsMissingClaude() throws {
+        let chat = Chat(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)), findClaude: { nil })
+        chat.send("hello")
+        #expect(chat.turns[0].problem == .notInstalled)
+        #expect(!chat.isAnswering)
+    }
+
+    @Test func newChatClearsTurns() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        #expect(chat.turns.isEmpty)
+    }
+
+    /// Uses the real `claude` and your plan. Run with `ASIDE_LIVE=1 swift test`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ASIDE_LIVE"] == "1"))
+    func realClaudeRemembersTheChat() async throws {
+        let chat = Chat(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+        chat.send("What is the capital of Australia? One word.")
+        while chat.isAnswering { try await Task.sleep(for: .milliseconds(50)) }
+        chat.send("Which country did I ask about? One word.")
+        while chat.isAnswering { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(chat.turns[0].answer.contains("Canberra"))
+        #expect(chat.turns[1].answer.contains("Australia"))
+    }
+}
