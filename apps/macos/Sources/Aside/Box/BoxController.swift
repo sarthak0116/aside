@@ -52,6 +52,5 @@ final class BoxController {
             frame.origin.y = area.minY
         }
         panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
     }
 }
