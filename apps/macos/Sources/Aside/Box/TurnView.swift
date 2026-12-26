@@ -35,7 +35,7 @@ struct TurnView: View {
                 Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
             }
             if isFinished, !turn.answer.isEmpty {
-                CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
+                CopyButton(id: "\(turn.id)", textSize: textSize, copier: copier) { copier.copy(answer: turn.answer, id: "\(turn.id)") }
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
             }
@@ -59,7 +59,7 @@ private struct CodeView: View {
             HStack {
                 Text(language).foregroundStyle(Color(nsColor: .labelColor))
                 Spacer()
-                CopyButton(text: code, id: id, textSize: textSize, copier: copier)
+                CopyButton(id: id, textSize: textSize, copier: copier) { copier.copy(code, id: id) }
                     .padding(.vertical, -5)
             }
             .font(.system(size: textSize - 2, weight: .medium))
