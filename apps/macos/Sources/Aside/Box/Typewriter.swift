@@ -5,6 +5,7 @@ import AsideCore
 final class Typewriter: ObservableObject {
     @Published private(set) var shownCount = 0
 
+    var isEnabled = true
     private var turnID: Turn.ID?
     private var answerCount = 0
     private var timer: Timer?
@@ -15,7 +16,7 @@ final class Typewriter: ObservableObject {
             shownCount = 0
         }
         answerCount = turn?.answer.count ?? 0
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if !isEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             shownCount = answerCount
         } else if shownCount < answerCount, timer == nil {
             let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.type() }

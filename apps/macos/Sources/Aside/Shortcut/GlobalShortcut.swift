@@ -1,3 +1,4 @@
+import AsideCore
 import Carbon.HIToolbox
 
 /// Listens for one shortcut in every app. Carbon is used because it needs no

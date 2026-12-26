@@ -29,23 +29,18 @@ public final class Chat: ObservableObject {
     @Published public private(set) var isAnswering = false
     @Published public private(set) var isSearching = false
     @Published public var model: ClaudeModel {
-        didSet {
-            defaults.set(model.rawValue, forKey: "model")
-            process?.setModel(model)
-        }
+        didSet { process?.setModel(model) }
     }
 
-    private let defaults: UserDefaults
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
     private var startedAt = Date.now
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
 
-    public init(defaults: UserDefaults = .standard, findClaude: @escaping () -> URL? = { ClaudeLocator.find() }) {
-        self.defaults = defaults
+    public init(model: ClaudeModel = .sonnet, findClaude: @escaping () -> URL? = { ClaudeLocator.find() }) {
+        self.model = model
         self.findClaude = findClaude
-        model = defaults.string(forKey: "model").flatMap(ClaudeModel.init) ?? .sonnet
     }
 
     /// Starts `claude` early so the first answer comes quickly.
