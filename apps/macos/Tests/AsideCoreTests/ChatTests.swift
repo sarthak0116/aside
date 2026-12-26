@@ -19,7 +19,8 @@ struct ChatTests {
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
         *'"image"'*'<selection-'*) text both; result false completed both ;;
         *'"image"'*) text seen; result false completed seen ;;
-        *'our chat so far'*'image that is no longer available'*) text noted; result false completed noted ;;
+        *'"document"'*'why?'*) text read; result false completed read ;;
+        *'our chat so far'*'no longer available: an image.'*) text noted; result false completed noted ;;
         *'<selection-'*'error 42'*'why?'*) text explained; result false completed explained ;;
         *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
         *crash*) exit 1 ;;
@@ -184,25 +185,38 @@ struct ChatTests {
     }
 
     /// Pastes a generated image and waits until it is above the input.
-    private func attachImage(to chat: Chat) async throws -> PastedImage {
-        chat.attach(try PastedImageTests.source(width: 40, height: 20))
-        #expect(await chat.loadingImage?.value == true)
-        return try #require(chat.image)
+    private func attachImage(to chat: Chat) async throws -> Attachment {
+        chat.attach([.image(try AttachedImageTests.source(width: 40, height: 20))])
+        #expect(await chat.loading?.value == true)
+        return try #require(chat.attachments.last)
     }
 
-    @Test func sendsTheImageWithOneQuestionOnly() async throws {
+    private func attachFile(_ name: String, _ contents: Data, to chat: Chat) async throws -> Bool? {
+        chat.attach([.file(try AttachmentTests.file(name, contents))])
+        return await chat.loading?.value
+    }
+
+    @Test func sendsAttachmentsWithOneQuestionOnly() async throws {
         let chat = try makeChat()
-        let image = try await attachImage(to: chat)
+        let images = [try await attachImage(to: chat), try await attachImage(to: chat)]
         chat.send(" \n ")
         #expect(chat.turns.isEmpty)
-        #expect(chat.image == image)
+        #expect(chat.attachments == images)
         chat.send("what is this?")
-        #expect(chat.image == nil)
+        #expect(chat.attachments.isEmpty)
         try await wait { !chat.isAnswering }
         chat.send("again")
         try await wait { !chat.isAnswering }
-        #expect(chat.turns.map(\.image) == [image, nil])
+        #expect(chat.turns.map(\.attachments) == [images, []])
         #expect(chat.turns.map(\.answer) == ["seen", "Canberra"])
+    }
+
+    @Test func sendsTheTextOfAFile() async throws {
+        let chat = try makeChat()
+        #expect(try await attachFile("notes.txt", Data("error 42".utf8), to: chat) == true)
+        chat.send("why?")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["read"])
     }
 
     @Test func sendsAnImageAndAQuoteTogether() async throws {
@@ -214,15 +228,15 @@ struct ChatTests {
         #expect(chat.turns.map(\.answer) == ["both"])
     }
 
-    @Test func retrySendsTheSameImageAndKeepsANewerOne() async throws {
+    @Test func retrySendsTheSameAttachmentsAndKeepsNewerOnes() async throws {
         let chat = try makeChat()
         let image = try await attachImage(to: chat)
         chat.send("offline")
         try await wait { !chat.isAnswering }
         let newer = try await attachImage(to: chat)
         chat.retry()
-        #expect(chat.turns.map(\.image) == [image])
-        #expect(chat.image == newer)
+        #expect(chat.turns.map(\.attachments) == [[image]])
+        #expect(chat.attachments == [newer])
     }
 
     @Test func remindsClaudeThatAnImageIsGoneAfterARestart() async throws {
@@ -235,27 +249,79 @@ struct ChatTests {
         #expect(chat.turns.map(\.answer) == ["seen", "", "noted"])
     }
 
-    @Test func newChatClearsTheImage() async throws {
-        let chat = try makeChat()
-        _ = try await attachImage(to: chat)
-        chat.startNewChat()
-        #expect(chat.image == nil)
-
-        chat.attach(try PastedImageTests.source(width: 40, height: 20))
-        let loading = chat.loadingImage
-        chat.startNewChat()
-        #expect(await loading?.value == false)
-        #expect(chat.image == nil)
+    @Test func reminderHasTheTextOfFilesThatFit() throws {
+        let text = String(repeating: "a", count: 1000)
+        let files = try [("notes.txt", Data(text.utf8)), ("report.pdf", AttachmentTests.pdf(pages: 1))]
+            .map { try Attachment(.file(AttachmentTests.file($0, $1))) }
+        var turn = Turn(question: "why?", attachments: files)
+        turn.answer = "because"
+        let full = Chat.reminder(of: [turn])
+        #expect(full.contains("<file-\(turn.id)>\n\(text)\n</file-\(turn.id)>"))
+        #expect(full.contains("no longer available: report.pdf."))
+        // A file that does not fit must not push out the chat itself.
+        let short = Chat.reminder(of: [turn], limit: 500)
+        #expect(!short.contains(text))
+        #expect(short.contains("no longer available: notes.txt, report.pdf."))
+        #expect(short.contains("why?\n\nYou: because"))
     }
 
-    @Test func theLastPastedImageWins() async throws {
+    @Test func newChatClearsAttachments() async throws {
         let chat = try makeChat()
-        chat.attach(try PastedImageTests.source(width: 3000, height: 3000, isNoise: true))
-        let first = chat.loadingImage
-        chat.attach(try PastedImageTests.source(width: 40, height: 20))
-        #expect(await chat.loadingImage?.value == true)
-        #expect(await first?.value == false)
-        #expect(chat.image?.thumbnail.width == 40)
+        _ = try await attachImage(to: chat)
+        #expect(try await attachFile("empty.txt", Data(), to: chat) == false)
+        chat.startNewChat()
+        #expect(chat.attachments.isEmpty)
+        #expect(chat.refusal == nil)
+
+        chat.attach([.image(try AttachedImageTests.source(width: 40, height: 20))])
+        let loading = chat.loading
+        chat.startNewChat()
+        #expect(await loading?.value == false)
+        #expect(chat.attachments.isEmpty)
+        _ = try await attachImage(to: chat)
+        #expect(chat.attachments.count == 1)
+    }
+
+    @Test func attachmentsKeepTheirOrder() async throws {
+        let chat = try makeChat()
+        chat.attach([.image(try AttachedImageTests.source(width: 3000, height: 3000, isNoise: true))])
+        chat.attach([.file(try AttachmentTests.file("notes.txt", Data("text".utf8)))])
+        #expect(await chat.loading?.value == true)
+        #expect(chat.attachments.map(\.name) == [nil, "notes.txt"])
+    }
+
+    @Test func refusesMoreThanFiveFiles() async throws {
+        let chat = try makeChat()
+        let file = try AttachmentTests.file("notes.txt", Data("text".utf8))
+        chat.attach(Array(repeating: .file(file), count: 7))
+        #expect(await chat.loading?.value == false)
+        #expect(chat.attachments.count == 5)
+        #expect(chat.refusal == "Only 5 files fit in one question.")
+        chat.remove(chat.attachments[0])
+        #expect(chat.attachments.count == 4)
+        #expect(chat.refusal == nil)
+    }
+
+    @Test func limitsTextAndPagesForTheWholeQuestion() async throws {
+        let chat = try makeChat()
+        #expect(try await attachFile("a.txt", Data(repeating: 97, count: 60_000), to: chat) == true)
+        #expect(try await attachFile("b.txt", Data(repeating: 97, count: 40_001), to: chat) == false)
+        #expect(chat.refusal == "b.txt doesn't fit. The limit is \(100_000.formatted()) characters.")
+        #expect(try await attachFile("c.txt", Data(repeating: 97, count: 40_000), to: chat) == true)
+        #expect(chat.refusal == nil)
+        #expect(try await attachFile("a.pdf", AttachmentTests.pdf(pages: 60), to: chat) == true)
+        #expect(try await attachFile("b.pdf", AttachmentTests.pdf(pages: 41), to: chat) == false)
+        #expect(chat.refusal == "b.pdf doesn't fit. The limit is 100 pages.")
+        #expect(chat.attachments.map(\.name) == ["a.txt", "c.txt", "a.pdf"])
+    }
+
+    @Test func countsSeveralRefusals() async throws {
+        let chat = try makeChat()
+        chat.attach(try ["a.txt", "b.txt", "c.txt"].map { .file(try AttachmentTests.file($0, Data())) })
+        #expect(await chat.loading?.value == false)
+        #expect(chat.refusal == "a.txt is empty. 2 more could not be added.")
+        chat.send("hello")
+        #expect(chat.refusal == nil)
     }
 
     @Test func sendingALargeImageDoesNotFreezeTheBox() async throws {
@@ -264,30 +330,34 @@ struct ChatTests {
         try "#!/bin/sh\nexec sleep 5".write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
         let chat = Chat(findClaude: { file })
-        chat.attach(try PastedImageTests.source(width: 1000, height: 1000, isNoise: true))
-        #expect(await chat.loadingImage?.value == true)
+        chat.attach([.image(try AttachedImageTests.source(width: 1000, height: 1000, isNoise: true))])
+        #expect(await chat.loading?.value == true)
         let start = ContinuousClock.now
         chat.send("what is this?")
         #expect(ContinuousClock.now - start < .seconds(2))
         chat.quit()
     }
 
-    @Test func anUnreadableImageChangesNothing() async throws {
+    @Test func refusesAnUnreadableImage() async throws {
         let chat = try makeChat()
         let image = try await attachImage(to: chat)
-        chat.attach(try #require(CGImageSourceCreateWithData(Data(repeating: 0, count: 100) as CFData, nil)))
-        #expect(await chat.loadingImage?.value == false)
-        #expect(chat.image == image)
+        chat.attach([.image(try #require(CGImageSourceCreateWithData(Data(repeating: 0, count: 100) as CFData, nil)))])
+        #expect(await chat.loading?.value == false)
+        #expect(chat.attachments == [image])
+        #expect(chat.refusal == "The image can't be read.")
     }
 
     /// Uses the real `claude` and your plan. Run with `ASIDE_LIVE=1 swift test`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ASIDE_LIVE"] == "1"))
-    func realClaudeSeesTheImage() async throws {
+    func realClaudeReadsAttachments() async throws {
         let chat = Chat()
         _ = try await attachImage(to: chat)
-        chat.send("Which colour fills this image? One word.")
+        #expect(try await attachFile("notes.txt", Data("The code word is walrus.".utf8), to: chat) == true)
+        #expect(try await attachFile("report.pdf", AttachmentTests.pdf(pages: 3), to: chat) == true)
+        chat.send("Which colour fills the image, what is the code word, and how many pages has the PDF? Three words.")
         while chat.isAnswering { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(chat.turns[0].answer.lowercased().contains("red"))
+        let answer = chat.turns[0].answer.lowercased()
+        #expect(answer.contains("red") && answer.contains("walrus") && (answer.contains("3") || answer.contains("three")))
         chat.quit()
     }
 

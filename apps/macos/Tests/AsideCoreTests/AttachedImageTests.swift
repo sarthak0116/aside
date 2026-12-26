@@ -4,7 +4,7 @@ import Testing
 import UniformTypeIdentifiers
 @testable import AsideCore
 
-struct PastedImageTests {
+struct AttachedImageTests {
     /// A generated picture. Noise cannot be compressed, so it makes the largest possible files.
     static func source(width: Int, height: Int, isNoise: Bool = false) throws -> CGImageSource {
         let context = try #require(CGContext(
@@ -24,39 +24,40 @@ struct PastedImageTests {
         return try #require(CGImageSourceCreateWithData(data, nil))
     }
 
-    private func size(of image: PastedImage) throws -> [Int] {
+    private func size(of image: AttachedImage) throws -> [Int] {
         let source = try #require(CGImageSourceCreateWithData(image.data as CFData, nil))
         let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         return [decoded.width, decoded.height]
     }
 
     @Test func keepsSmallImagesAtTheirSize() throws {
-        let image = try #require(PastedImage(Self.source(width: 40, height: 20)))
+        let image = try #require(AttachedImage(Self.source(width: 40, height: 20)))
         #expect(image.mediaType == "image/png")
         #expect(try size(of: image) == [40, 20])
         #expect(image.thumbnail.width == 40)
     }
 
     @Test func scalesDownLargeImages() throws {
-        let image = try #require(PastedImage(Self.source(width: 1000, height: 5152)))
+        let image = try #require(AttachedImage(Self.source(width: 1000, height: 5152)))
         #expect(try size(of: image) == [500, 2576])
         #expect(image.thumbnail.height == 240)
     }
 
     @Test func usesJPEGWhenThePNGIsTooLarge() throws {
-        let image = try #require(PastedImage(Self.source(width: 2576, height: 2576, isNoise: true)))
+        let image = try #require(AttachedImage(Self.source(width: 2576, height: 2576, isNoise: true)))
         #expect(image.mediaType == "image/jpeg")
         #expect(image.data.base64EncodedString().count <= 5_000_000)
     }
 
     @Test func refusesDataThatIsNotAnImage() {
-        #expect(CGImageSourceCreateWithData(Data("text".utf8) as CFData, nil).flatMap(PastedImage.init) == nil)
+        #expect(CGImageSourceCreateWithData(Data("text".utf8) as CFData, nil).flatMap(AttachedImage.init) == nil)
     }
 
     @Test func sendsTheImageBeforeTheQuestion() throws {
-        let image = try #require(PastedImage(Self.source(width: 4, height: 4)))
-        #expect(ClaudeProcess.content("why?", image: nil) as? String == "why?")
-        #expect(ClaudeProcess.content("why?", image: image) as? NSArray == [
+        let attachment = try Attachment(.image(Self.source(width: 4, height: 4)))
+        guard case .image(let image) = attachment.content else { throw Refusal("not an image") }
+        #expect(ClaudeProcess.content("why?", with: []) as? String == "why?")
+        #expect(ClaudeProcess.content("why?", with: [attachment]) as? NSArray == [
             ["type": "image", "source": [
                 "type": "base64", "media_type": "image/png", "data": image.data.base64EncodedString(),
             ]],

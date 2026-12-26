@@ -2,8 +2,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// An image the user pasted, to ask about. It lives in memory only.
-public final class PastedImage: Equatable {
+/// An image made small enough to send.
+public final class AttachedImage: Equatable {
     /// Claude's own limit for the longest side. It would scale down anything larger.
     private static let longestSide = 2576
     /// The strictest limit for one image is 5 MB as base64, which adds a third.
@@ -30,7 +30,7 @@ public final class PastedImage: Equatable {
     }
 
     /// Each paste is its own image. Comparing the data would be slow while an answer is typed out.
-    public static func == (a: PastedImage, b: PastedImage) -> Bool { a === b }
+    public static func == (a: AttachedImage, b: AttachedImage) -> Bool { a === b }
 
     /// Turns photos the right way up. Images that are already small enough keep their size.
     private static func scale(_ source: CGImageSource, to side: Int) -> CGImage? {

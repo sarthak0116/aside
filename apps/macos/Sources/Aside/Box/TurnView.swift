@@ -15,9 +15,8 @@ struct TurnView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let image = turn.image {
-                PastedImagePreview(image: image)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            if !turn.attachments.isEmpty {
+                AttachmentsView(attachments: turn.attachments, textSize: textSize)
                     .padding(.bottom, -4)
             }
             if let quote = turn.quote {
