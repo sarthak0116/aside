@@ -48,7 +48,18 @@ final class BoxController {
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
         guard let turn = finished.last(where: { !$0.answer.isEmpty }) else { return }
-        state.copier.copy(answer: turn.answer, id: "\(turn.id)")
+        guard let svg = AnswerBlock.onlyDrawing(in: turn.answer) else {
+            state.copier.copy(answer: turn.answer, id: "\(turn.id)")
+            return
+        }
+        Task { [copier = state.copier] in
+            // The drawing's own button says "Copied". The drawing is the first block, which is number 0.
+            if let picture = await RenderedDrawing.make(from: svg) {
+                copier.copy(picture, id: "\(turn.id)-0")
+            } else {
+                copier.copy(svg, id: "\(turn.id)-0-svg")
+            }
+        }
     }
 
     func show() {

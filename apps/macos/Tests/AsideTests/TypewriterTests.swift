@@ -17,4 +17,22 @@ struct TypewriterTests {
         }
         #expect(frames < 6 * 60)
     }
+
+    @Test func skipsDrawings() {
+        let start = "Here:\n", drawing = "```svg\n<svg>\n</svg>\n```", end = "\nDone"
+        let answer = start + drawing + end
+        func skip(_ shown: Int, in text: String) -> Int { Typewriter.skipDrawing(in: text, shown: shown) }
+        #expect(skip(3, in: answer) == 3)
+        #expect(skip(start.count, in: answer) == start.count)
+        for shown in start.count + 1..<start.count + drawing.count {
+            #expect(skip(shown, in: answer) == start.count + drawing.count)
+        }
+        #expect(skip(answer.count - 1, in: answer) == answer.count - 1)
+        // While it is being written, everything so far is skipped.
+        for length in 7..<drawing.count { #expect(skip(1, in: String(drawing.prefix(length))) == length) }
+        // Other code is typed as usual, but its fence never shows as text.
+        #expect(skip(9, in: "```sh\nls -la\n```") == 9)
+        #expect(skip(1, in: "```sh\nls -la\n```") == 3)
+        #expect(skip(1, in: "`ls`") == 1)
+    }
 }

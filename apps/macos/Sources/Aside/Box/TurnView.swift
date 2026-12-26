@@ -27,14 +27,21 @@ struct TurnView: View {
                 switch block {
                 case .text(let text):
                     AnswerText(text: text, textSize: textSize)
+                // This may become a drawing, so do not show an empty code block first.
+                case .code(let language, "") where "svg".hasPrefix(language): EmptyView()
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
+                case .drawing(let svg, let isComplete):
+                    DrawingView(
+                        svg: isComplete ? svg : nil, isFinished: isFinished && answer == turn.answer,
+                        textSize: textSize, id: "\(turn.id)-\(index)", copier: copier
+                    )
                 }
             }
             if let status {
                 Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
             }
-            if isFinished, !turn.answer.isEmpty {
+            if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil {
                 CopyButton(id: "\(turn.id)", textSize: textSize, copier: copier) { copier.copy(answer: turn.answer, id: "\(turn.id)") }
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
