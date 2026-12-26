@@ -3,6 +3,7 @@ import AppKit
 /// A floating window that takes typing without making Aside the active app.
 final class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
+    private let glass = NSGlassEffectView()
 
     init(content: NSView) {
         super.init(
@@ -22,10 +23,17 @@ final class BoxPanel: NSPanel {
         isMovableByWindowBackground = true
         animationBehavior = .utilityWindow
 
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = BoxView.cornerRadius
+        glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
         glass.contentView = content
         contentView = glass
+    }
+
+    /// A pill when the box is one line, like Spotlight. Taller boxes have rounded corners.
+    static func cornerRadius(forHeight height: CGFloat) -> CGFloat { min(height / 2, 26) }
+
+    override func setFrame(_ frame: NSRect, display: Bool) {
+        super.setFrame(frame, display: display)
+        glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
     }
 
     // Borderless windows refuse typing unless they say otherwise.

@@ -22,7 +22,6 @@ final class BoxState: ObservableObject {
 
 struct BoxView: View {
     static let width: CGFloat = 520
-    static let cornerRadius: CGFloat = 20
     private static let maxConversationHeight: CGFloat = 320
     private static let conversationSpace = "conversation"
 
@@ -47,7 +46,12 @@ struct BoxView: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.onHeightChange($0) }
         .frame(maxHeight: .infinity, alignment: .top)
         // Clear glass over a busy screen makes text hard to read.
-        .background(Color(nsColor: .windowBackgroundColor).opacity(tint), in: .rect(cornerRadius: Self.cornerRadius))
+        .background {
+            GeometryReader { box in
+                Color(nsColor: .windowBackgroundColor).opacity(tint)
+                    .clipShape(.rect(cornerRadius: BoxPanel.cornerRadius(forHeight: box.size.height)))
+            }
+        }
         .onChange(of: state.openCount) { isInputFocused = true }
         .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
         .onChange(of: chat.turns.last?.id) { reader.startTurn() }
