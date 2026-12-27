@@ -14,7 +14,7 @@ struct ChatTests {
       case "$line" in
         *interrupt*) [ "$silent" ] || { text late; result true aborted_streaming ""; } ;;
         *set_model*) echo '{"type":"control_response"}' ;;
-        *'our chat so far'*'our chat so far'*|*hang*hang*) text repeated; result false completed repeated ;;
+        *'our chat so far'*'our chat so far'*|*hang*hang*|*noisy*noisy*) text repeated; result false completed repeated ;;
         *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
         *silent*) silent=1 ;;
         *hang*) text partial ;;
@@ -22,6 +22,9 @@ struct ChatTests {
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
         *'<selection-'*'error 42'*'why?'*) text explained; result false completed explained ;;
         *crash*) exit 1 ;;
+        *outdated*) exec >&-; sleep 0.1; printf "warning\nerror: unknown option '--tools'\n\n" >&2; exit 1 ;;
+        *noisy*) yes noise | head -n 50000 >&2; text partial; echo 'the reason' >&2; exit 1 ;;
+        *helper*) sleep 8 >/dev/null & echo 'the reason' >&2; exit 1 ;;
         *) text Can; text berra; result false completed Canberra ;;
       esac
     done
@@ -134,6 +137,12 @@ struct ChatTests {
             ("logout", Problem.loggedOut),
             ("offline", .offline),
             ("crash", .other("Claude stopped unexpectedly.")),
+            // The reason arrives after the normal output has ended.
+            ("outdated", .other("Claude stopped unexpectedly.\nerror: unknown option '--tools'")),
+            // More than a pipe can hold, so `claude` would wait forever if nobody read it.
+            ("noisy", .other("Claude stopped unexpectedly.\nthe reason")),
+            // A helper keeps the error output open after `claude` has quit.
+            ("helper", .other("Claude stopped unexpectedly.\nthe reason")),
         ] {
             let chat = try makeChat()
             chat.send(question)
@@ -158,6 +167,21 @@ struct ChatTests {
             try await wait { !chat.isAnswering }
         }
         #expect(chat.turns.map(\.answer) == ["Canberra", "", "reminded", "Canberra"])
+    }
+
+    @Test func retryAfterACrashRemindsClaudeOnce() async throws {
+        let chat = try makeChat()
+        for question in ["hello", "noisy"] {
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+        }
+        #expect(chat.turns[1].answer == "partial")
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        chat.send("hello again")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["hello", "noisy", "hello again"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded", "Canberra"])
     }
 
     @Test func reminderKeepsTheNewestTurns() {
