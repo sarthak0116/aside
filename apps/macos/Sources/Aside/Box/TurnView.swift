@@ -8,6 +8,7 @@ struct TurnView: View {
     /// The part of the answer typed out so far.
     let answer: String
     let status: String?
+    let isSlow: Bool
     let textSize: Double
     let isFinished: Bool
     let isLast: Bool
@@ -32,7 +33,9 @@ struct TurnView: View {
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 }
             }
-            if let status {
+            if isSlow {
+                SlowView(textSize: textSize, onRetry: onRetry)
+            } else if let status {
                 Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
             }
             if isFinished, !turn.answer.isEmpty {
