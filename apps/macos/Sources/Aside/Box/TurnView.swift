@@ -129,7 +129,7 @@ private struct CodeView: View {
             }
             .font(.system(size: textSize - 2, weight: .medium))
             ScrollView(.horizontal) {
-                Text(code).font(.system(size: textSize - 1, design: .monospaced)).lineSpacing(3)
+                CodeText(language: language, code: code, textSize: textSize)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             // Long lines run to the edge of the block, which shows that there is more.
