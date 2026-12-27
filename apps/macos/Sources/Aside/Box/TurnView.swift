@@ -27,7 +27,7 @@ struct TurnView: View {
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
                 switch block {
                 case .text(let text):
-                    Text(Self.format(text)).font(.system(size: textSize)).lineSpacing(3)
+                    AnswerText(text: text, textSize: textSize)
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 }
@@ -45,16 +45,6 @@ struct TurnView: View {
             }
         }
         .textSelection(.enabled)
-    }
-
-    /// Links are underlined in the text colour, because blue is hard to read on glass.
-    private static func format(_ text: String) -> AttributedString {
-        var result = AnswerBlock.format(text)
-        for run in result.runs where run.link != nil {
-            result[run.range].foregroundColor = Color(nsColor: .labelColor)
-            result[run.range].underlineStyle = .single
-        }
-        return result
     }
 }
 
