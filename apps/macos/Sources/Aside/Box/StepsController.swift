@@ -12,6 +12,8 @@ final class StepsController {
         // The panel follows the content's height, like the box.
         view.sizingOptions = []
         panel = StepsPanel(content: view)
+        // Files belong to a question, and there is no input here.
+        panel.dropTarget.unregisterDraggedTypes()
         panel.onClose = onClose
         steps.onStep = { [panel] in panel.announce($0) }
         // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
