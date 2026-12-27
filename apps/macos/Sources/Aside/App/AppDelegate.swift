@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         chat.prepare()
+        NSApp.servicesProvider = SelectionService { [weak self] in self?.box.show($0) }
 
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
         store.$settings.receive(on: DispatchQueue.main).sink { [weak self] in self?.apply($0) }
@@ -73,10 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openBox() { box.show() }
 
-    @objc private func startNewChat() {
-        chat.startNewChat()
-        box.show()
-    }
+    @objc private func startNewChat() { box.startNewChat() }
+    @objc private func bringBackLastChat() { box.bringBackLastChat() }
 
     @objc private func changeShortcut() {
         // Stop listening first, or pressing the current shortcut would open the box.
@@ -127,6 +126,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         open.target = self
         open.badge = shortcut.map { NSMenuItemBadge(string: $0.title) }
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "").target = self
+        if !chat.lastChat.isEmpty {
+            menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
@@ -141,6 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMainMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "n").target = self
+        // The capital T means Cmd+Shift+T.
+        menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "T").target = self
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
         // Cmd+= is the same key as Cmd++ without Shift.
         for key in ["+", "="] {

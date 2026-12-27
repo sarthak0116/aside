@@ -19,6 +19,7 @@ public enum Problem: Equatable {
 public struct Turn: Identifiable, Equatable {
     public let id = UUID()
     public let question: String
+    public internal(set) var quote: Quote?
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
     public internal(set) var wasStopped = false
@@ -27,22 +28,38 @@ public struct Turn: Identifiable, Equatable {
 /// The chat shown in the box. Use it from the main thread.
 public final class Chat: ObservableObject {
     @Published public private(set) var turns: [Turn] = []
-    @Published public private(set) var isAnswering = false
+    @Published public private(set) var isAnswering = false {
+        didSet { restartWait() }
+    }
+    /// True when `claude` has been silent for a while, so it may be stuck.
+    @Published public private(set) var isSlow = false
     @Published public private(set) var isSearching = false
+    /// The chat that New Chat cleared. Kept only in memory, and only until the next question.
+    @Published public private(set) var lastChat: [Turn] = []
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
     }
+    /// Goes with the next question. It is never sent on its own.
+    @Published public var quote: Quote?
 
+    private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
-    private var startedAt = Date.now
+    /// Not private, so a test can move it to another day.
+    var startedAt = Date.now
     /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
     private var needsReminder = false
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
+    private var wait: DispatchWorkItem?
 
-    public init(model: ClaudeModel = .sonnet, findClaude: @escaping () -> URL? = { ClaudeLocator.find() }) {
+    public init(
+        model: ClaudeModel = .sonnet,
+        slowDelay: TimeInterval = 20,
+        findClaude: @escaping () -> URL? = { ClaudeLocator.find() }
+    ) {
         self.model = model
+        self.slowDelay = slowDelay
         self.findClaude = findClaude
     }
 
@@ -58,30 +75,38 @@ public final class Chat: ObservableObject {
     public func send(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering else { return }
+        let quote = quote
+        self.quote = nil
+        ask(question, about: quote)
+    }
 
+    private func ask(_ question: String, about quote: Quote?) {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
+        lastChat = []
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
-        turns.append(Turn(question: question))
+        let turn = Turn(question: question, quote: quote)
+        turns.append(turn)
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
             return
         }
         isAnswering = true
         unfinished += 1
-        process.ask(reminder + question)
+        process.ask(reminder + turn.prompt)
         needsReminder = false
     }
 
-    /// Asks the last question again after a problem.
+    /// Asks the last question again after a problem, or when `claude` is slow.
     public func retry() {
-        guard !isAnswering, let last = turns.last, last.problem != nil else { return }
-        let needsRestart = last.problem == .loggedOut
+        guard let last = turns.last, isSlow || (!isAnswering && last.problem != nil) else { return }
+        // A silent process may be stuck, so it would not answer the second time either.
+        let needsRestart = isSlow || last.problem == .loggedOut
         turns.removeLast()
         if needsRestart { quit() }
-        send(last.question)
+        ask(last.question, about: last.quote)
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -99,10 +124,24 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
-    public func startNewChat() {
+    /// Clears the chat, but keeps it for `bringBackLastChat`. An unfinished answer is stopped first.
+    public func startNewChat(shownCount: Int = .max) {
+        stop(shownCount: shownCount)
+        if !turns.isEmpty { lastChat = turns }
         quit()
         turns = []
+        quote = nil
         start()
+    }
+
+    /// Undoes New Chat.
+    public func bringBackLastChat() {
+        guard !lastChat.isEmpty else { return }
+        // The box may have stayed open since yesterday.
+        prepare()
+        turns = lastChat
+        lastChat = []
+        needsReminder = true
     }
 
     public func quit() {
@@ -113,6 +152,16 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
+    /// Any output shows that `claude` still works, so the wait starts again from there.
+    private func restartWait() {
+        wait?.cancel()
+        if isSlow { isSlow = false }
+        guard isAnswering else { return }
+        let work = DispatchWorkItem { [weak self] in self?.isSlow = true }
+        wait = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + slowDelay, execute: work)
+    }
+
     private func start() {
         guard let executable = findClaude() else { return }
         needsReminder = !turns.isEmpty
@@ -120,6 +169,10 @@ public final class Chat: ObservableObject {
         process = try? ClaudeProcess(
             executable: executable,
             model: model,
+            onOutput: { [weak self] in
+                guard let self, $0 === process else { return }
+                restartWait()
+            },
             onEvent: { [weak self] in self?.handle($1, from: $0) },
             onExit: { [weak self] in self?.handleExit(of: $0) }
         )
@@ -130,7 +183,7 @@ public final class Chat: ObservableObject {
         var parts: [String] = []
         var count = 0
         for turn in turns.reversed() where !turn.answer.isEmpty {
-            let part = "User: \(turn.question)\n\nYou: \(turn.answer)"
+            let part = "User: \(turn.prompt)\n\nYou: \(turn.answer)"
             count += part.count
             if count > limit { break }
             parts.insert(part, at: 0)

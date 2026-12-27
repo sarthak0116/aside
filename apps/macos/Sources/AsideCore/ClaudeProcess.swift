@@ -11,6 +11,7 @@ final class ClaudeProcess {
     init(
         executable: URL,
         model: ClaudeModel,
+        onOutput: @escaping (ClaudeProcess) -> Void,
         onEvent: @escaping (ClaudeProcess, ClaudeEvent) -> Void,
         onExit: @escaping (ClaudeProcess) -> Void
     ) throws {
@@ -57,6 +58,7 @@ final class ClaudeProcess {
                 DispatchQueue.main.async { onExit(self) }
                 return
             }
+            DispatchQueue.main.async { onOutput(self) }
             for event in self.events(from: data) {
                 DispatchQueue.main.async { onEvent(self, event) }
             }

@@ -29,13 +29,24 @@ open /Applications/Aside.app
 | Keys | Action |
 |---|---|
 | Option+Shift+Space | Open or hide the box |
+| Cmd+Shift+T | Bring back the last chat |
 | Enter | Send |
 | Shift+Enter | New line |
+| Cmd+. | Stop the answer |
+| Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Esc | Hide the box |
+| Up Arrow in an empty box | Edit the last question |
 
 The menu bar icon has options to change the shortcut and start Aside at login.
 
 Other settings are in a file. See [Settings](docs/settings.md).
+
+## Ask about selected text
+
+Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.
+
+To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
 
 Aside is an unofficial project and is not affiliated with Anthropic.
