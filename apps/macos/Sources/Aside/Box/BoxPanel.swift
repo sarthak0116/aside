@@ -4,7 +4,7 @@ import AppKit
 class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
     private let glass = NSGlassEffectView()
-    private static let overshoot = 1.04
+    private static let overshoot: CGFloat = 1.04
     /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
     private static let room: CGFloat = 14
 
@@ -67,7 +67,7 @@ class BoxPanel: NSPanel {
         guard !reduceMotion, let layer = glass.layer else { return }
         let centre = CATransform3DMakeTranslation(layer.bounds.midX, layer.bounds.midY, 0)
         let pop = CAKeyframeAnimation(keyPath: "transform")
-        pop.values = [0.3, Self.overshoot, 1].map { scale in
+        pop.values = [0.3, Self.overshoot, 1].map { (scale: CGFloat) in
             CATransform3DConcat(CATransform3DInvert(centre), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), centre))
         }
         pop.keyTimes = [0, 0.6, 1]
