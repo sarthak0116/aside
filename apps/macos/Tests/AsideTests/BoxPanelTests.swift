@@ -13,34 +13,46 @@ struct BoxPanelTests {
         return editor
     }
 
-    @Test func bringsBackTheLastQuestionWithTheCursorAtTheEnd() {
-        let editor = editor(), question = "What's a \"monad\"?\nKeep it short 👩‍👩‍👧"
-        #expect(BoxPanel.bringBack(question, in: editor, modifiers: arrow))
-        #expect(editor.string == question)
-        #expect(editor.selectedRange() == NSRange(location: question.utf16.count, length: 0))
+    @Test func upArrowInAnEmptyInputEditsTheLastQuestion() {
+        #expect(BoxPanel.startsEdit(in: editor(), modifiers: arrow))
     }
 
     @Test func leavesTypedTextAlone() {
-        let editor = editor("new")
-        #expect(!BoxPanel.bringBack("old", in: editor, modifiers: arrow))
-        #expect(editor.string == "new")
-    }
-
-    @Test func doesNothingWithoutAnEarlierQuestion() {
-        #expect(!BoxPanel.bringBack(nil, in: editor(), modifiers: arrow))
+        #expect(!BoxPanel.startsEdit(in: editor("new"), modifiers: arrow))
     }
 
     @Test(arguments: [NSEvent.ModifierFlags.command, .option, .control, .shift])
     func ignoresOtherShortcuts(modifier: NSEvent.ModifierFlags) {
-        let editor = editor()
-        #expect(!BoxPanel.bringBack("old", in: editor, modifiers: arrow.union(modifier)))
-        #expect(editor.string.isEmpty)
+        #expect(!BoxPanel.startsEdit(in: editor(), modifiers: arrow.union(modifier)))
     }
 
     @Test func ignoresTextThatCannotBeEdited() {
         let editor = editor()
         editor.isEditable = false
-        #expect(!BoxPanel.bringBack("old", in: editor, modifiers: arrow))
-        #expect(editor.string.isEmpty)
+        #expect(!BoxPanel.startsEdit(in: editor, modifiers: arrow))
+    }
+
+    @Test func escapeCancelsAnEditBeforeItHidesTheBox() throws {
+        /// Stays off screen and cannot take the user's typing.
+        final class TestPanel: BoxPanel {
+            override var canBecomeKey: Bool { false }
+        }
+        let panel = TestPanel(content: NSView())
+        panel.setFrameTopLeftPoint(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        var isEditing = true
+        panel.onEscape = {
+            defer { isEditing = false }
+            return isEditing
+        }
+        let escape = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+            context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+        ))
+        panel.sendEvent(escape)
+        #expect(panel.isVisible)
+        panel.sendEvent(escape)
+        #expect(!panel.isVisible)
     }
 }

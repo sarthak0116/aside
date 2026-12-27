@@ -164,13 +164,23 @@ public final class Chat: ObservableObject {
 
     /// Asks the last question again, also when `claude` is slow. The new answer replaces the old one.
     public func retry() {
+        if let last = turns.last { askAgain(last.question) }
+    }
+
+    /// Asks a corrected question in place of the last one. Its quote and files go with it again.
+    public func replaceLastQuestion(with text: String) {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !question.isEmpty, !isAnswering { askAgain(question) }
+    }
+
+    private func askAgain(_ question: String) {
         guard let last = turns.last, isSlow || !isAnswering else { return }
         // A silent attempt is not worth keeping, but the answer it was to replace is.
         if !isSlow { replaced = last }
         turns.removeLast()
         // A new process does not know the old answer, so it cannot repeat it or refer to it.
         quit()
-        ask(last.question, about: last.quote, last.attachments)
+        ask(question, about: last.quote, last.attachments)
         bringBackReplaced()
     }
 

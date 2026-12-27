@@ -28,10 +28,11 @@ struct QuoteView: View {
 /// Removes something attached to the next question.
 struct RemoveButton: View {
     let label: String
+    var keys = ""
     let action: () -> Void
 
     var body: some View {
-        IconButton(symbol: "xmark", label: label, size: 10, action: action)
+        IconButton(symbol: "xmark", label: label, keys: keys, size: 10, action: action)
     }
 }
 

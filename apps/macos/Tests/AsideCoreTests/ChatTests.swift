@@ -476,6 +476,52 @@ struct ChatTests {
         #expect(chat.turns[0].problem == .other("Claude stopped unexpectedly."))
     }
 
+    @Test func anEditedQuestionTakesThePlaceOfTheLastOne() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        let image = try await attachImage(to: chat)
+        chat.quote = Quote("error 42")
+        chat.send("wyh?")
+        try await wait { !chat.isAnswering }
+        let chatID = chat.turns[1].chatID
+        chat.quote = Quote("newer")
+        chat.replaceLastQuestion(with: " \n ")
+        #expect(chat.turns.map(\.question) == ["hello", "wyh?"])
+        chat.replaceLastQuestion(with: " why? ")
+        // Only one question can be asked at a time.
+        chat.replaceLastQuestion(with: "too early")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["hello", "why?"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
+        #expect(chat.turns[1].quote == Quote("error 42"))
+        #expect(chat.turns[1].attachments == [image])
+        #expect(chat.turns[1].chatID == chatID)
+        #expect(chat.quote == Quote("newer"))
+    }
+
+    @Test func aFailedEditBringsBackTheOldQuestion() async throws {
+        for (question, problem) in [
+            ("which model exactly", Problem?.some(.other("overloaded"))),
+            // Stopped before it had any text.
+            ("silent", nil),
+        ] {
+            let chat = try makeChat()
+            chat.send("which model")
+            try await wait { !chat.isAnswering }
+            let old = chat.turns[0]
+            chat.model = .haiku
+            chat.replaceLastQuestion(with: question)
+            #expect(chat.turns.map(\.question) == [question])
+            if problem == nil { chat.stop(shownCount: 0) }
+            try await wait { !chat.isAnswering }
+            #expect(chat.turns.map(\.question) == ["which model"])
+            #expect(chat.turns.map(\.answer) == ["sonnet"])
+            #expect(chat.turns[0].id == old.id)
+            #expect(chat.turns[0].problem == problem)
+        }
+    }
+
     @Test func retryWithoutClaudeKeepsTheOldAnswer() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)

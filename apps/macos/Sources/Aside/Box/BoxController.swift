@@ -13,6 +13,7 @@ final class BoxController {
     private let panel: BoxPanel
     private let announcer: Announcer
     private var heights: AnyCancellable?
+    private var edits: AnyCancellable?
     private var glide = Glide()
     /// Runs only while the height glides.
     private var frames: CADisplayLink?
@@ -42,7 +43,10 @@ final class BoxController {
         state.tips.box = { [panel] in panel.box }
         panel.onUse = { [state] in state.tips.hide() }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
-        panel.lastQuestion = { [chat] in chat.turns.last?.question }
+        panel.onEdit = { [weak self] in self?.editLastQuestion() ?? false }
+        panel.onEscape = { [state] in state.cancelEdit() }
+        state.onEdit = { [weak self] in _ = self?.editLastQuestion() }
+        edits = chat.$turns.sink { [state] in state.follow($0) }
         state.onFollow = { [weak self] in self?.follow($0) }
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
         heights = state.$composerHeight
@@ -82,6 +86,15 @@ final class BoxController {
     func open(_ turns: [Turn]) {
         chat.open(turns, shownCount: typewriter.shownCount)
         show()
+    }
+
+    private func editLastQuestion() -> Bool {
+        guard state.startEdit(of: chat) else { return false }
+        state.openCount += 1
+        panel.announce("Editing your last question")
+        // After SwiftUI has put the question in the input.
+        DispatchQueue.main.async { [panel] in (panel.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
+        return true
     }
 
     func copyLastAnswer() {

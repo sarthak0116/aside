@@ -36,8 +36,10 @@ open /Applications/Aside.app
 | Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
-| Esc | Hide the box |
-| Up Arrow in an empty box | Edit the last question |
+| Esc | Hide the box, or cancel an edit |
+| Up Arrow in an empty box | Edit your last question and ask it again |
+
+You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.
 
 The menu bar icon has options to change the shortcut and start Aside at login.
 
