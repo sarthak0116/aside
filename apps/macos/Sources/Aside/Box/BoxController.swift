@@ -39,6 +39,8 @@ final class BoxController {
             self?.chat.attach($0)
             self?.show()
         }
+        state.tips.box = { [panel] in panel.box }
+        panel.onUse = { [state] in state.tips.hide() }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         panel.lastQuestion = { [chat] in chat.turns.last?.question }
         state.onFollow = { [weak self] in self?.follow($0) }

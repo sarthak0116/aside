@@ -31,15 +31,7 @@ struct RemoveButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 24, height: 24)
-                .contentShape(.rect)
-        }
-        .buttonStyle(HoverStyle())
-        .help(label)
-        .accessibilityLabel(label)
+        IconButton(symbol: "xmark", label: label, size: 10, action: action)
     }
 }
 

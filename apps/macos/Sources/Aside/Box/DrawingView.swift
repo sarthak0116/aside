@@ -32,21 +32,19 @@ struct DrawingView: View {
                 Text(message).font(.system(size: textSize))
             }
             if let svg, loader.isDone {
-                HStack(spacing: 14) {
+                HStack(spacing: 4) {
                     if let picture = loader.picture {
-                        CopyButton(id: id, textSize: textSize, copier: copier) { copier.copy(picture, id: id) }
-                        Button(action: picture.save) {
-                            Text("Save…")
-                                .font(.system(size: textSize - 2))
-                                .frame(minHeight: 24)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(HoverStyle(outset: 7))
+                        CopyButton(label: "Copy Drawing", id: id, textSize: textSize, copier: copier) { copier.copy(picture, id: id) }
+                        IconButton(symbol: "square.and.arrow.down", label: "Save Drawing…", size: textSize - 2, action: picture.save)
                     }
-                    CopyButton(title: "Copy SVG", id: "\(id)-svg", textSize: textSize, copier: copier) {
+                    CopyButton(
+                        symbol: "chevron.left.forwardslash.chevron.right", label: "Copy SVG Code",
+                        id: "\(id)-svg", textSize: textSize, copier: copier
+                    ) {
                         copier.copy(svg, id: "\(id)-svg")
                     }
                 }
+                .padding(.leading, -6)
             }
         }
         .task(id: svg) { await loader.load(svg) }

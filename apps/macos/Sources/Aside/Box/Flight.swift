@@ -40,6 +40,22 @@ extension View {
     }
 }
 
+/// Turns a question into glass on its way, and back into a plain bubble as it lands.
+struct FlightGlass: ViewModifier, Animatable {
+    var animatableData: Double
+
+    func body(content: Content) -> some View {
+        content.background {
+            if animatableData < FlightRoom.end {
+                Color.clear
+                    .glassEffect(.regular, in: .rect(cornerRadius: 15))
+                    // Nothing at the start, because the question is still text in the input.
+                    .opacity(max(0, 4 * animatableData * (1 - animatableData)))
+            }
+        }
+    }
+}
+
 /// Lets a flying question be seen outside the chat's scroll view. Only during the flight, or hidden text
 /// below the input would react to the mouse.
 struct FlightRoom: ViewModifier, Animatable {

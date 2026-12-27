@@ -25,6 +25,27 @@ enum Motion {
     static let scrolling = Animation.timingCurve(curve, duration: scroll)
     static let fading = Animation.timingCurve(curve, duration: fade)
 
+    /// The same feeling for windows, which cannot use a spring.
+    static let overshooting = CAMediaTimingFunction(controlPoints: 0.3, 1.3, 0.6, 1)
+
+    /// Grows a layer from its bottom edge and slightly too far, like a macOS alert but faster. Only the picture
+    /// moves, so an interrupted animation cannot leave it at the wrong size.
+    static func pop(_ layer: CALayer, room: CGFloat, delay: Double = 0) {
+        let bottom = CATransform3DMakeTranslation(layer.bounds.midX, 0, 0)
+        // A tall or wide layer has less room to be too big in.
+        let largest = min(1.04, 1 + room / layer.bounds.height, 1 + 2 * room / layer.bounds.width)
+        let pop = CAKeyframeAnimation(keyPath: "transform")
+        pop.values = [0.3, largest, 1].map { (scale: CGFloat) in
+            CATransform3DConcat(CATransform3DInvert(bottom), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), bottom))
+        }
+        pop.keyTimes = [0, 0.6, 1]
+        pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        pop.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
+        pop.duration = open
+        pop.fillMode = .backwards
+        layer.add(pop, forKey: "opening")
+    }
+
     static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Lines appear one by one while typing. Moving smoothly to each would hide the newest words for a moment.

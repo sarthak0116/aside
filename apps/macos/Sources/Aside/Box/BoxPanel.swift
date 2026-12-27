@@ -4,6 +4,8 @@ import AppKit
 class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
     var lastQuestion: () -> String? = { nil }
+    /// Typing, a click, or closing. The tip has done its job then.
+    var onUse: () -> Void = {}
     let dropTarget = DropTarget()
     private let glass = NSGlassEffectView()
     /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
@@ -66,23 +68,10 @@ class BoxPanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.openDelay) { self.alphaValue = 1 }
     }
 
-    /// Pops up from the Dock and goes slightly too far, like a macOS alert but faster. Only the picture moves,
-    /// so the box takes typing at once, and an interrupted animation cannot leave it at the wrong size.
+    /// Pops up from the Dock. The box takes typing at once.
     func playOpening(reduceMotion: Bool = Motion.isReduced) {
         guard !reduceMotion, let layer = glass.layer else { return }
-        let bottom = CATransform3DMakeTranslation(layer.bounds.midX, 0, 0)
-        // A tall box has less room to be too big in.
-        let largest = min(1.04, 1 + Self.room / layer.bounds.height)
-        let pop = CAKeyframeAnimation(keyPath: "transform")
-        pop.values = [0.3, largest, 1].map { (scale: CGFloat) in
-            CATransform3DConcat(CATransform3DInvert(bottom), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), bottom))
-        }
-        pop.keyTimes = [0, 0.6, 1]
-        pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
-        pop.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + Motion.openDelay
-        pop.duration = Motion.open
-        pop.fillMode = .backwards
-        layer.add(pop, forKey: "opening")
+        Motion.pop(layer, room: Self.room, delay: Motion.openDelay)
     }
 
     /// Keeps the bottom edge still, so the input does not move, unless the top would leave the screen.
@@ -96,7 +85,13 @@ class BoxPanel: NSPanel {
     // Borderless windows refuse typing unless they say otherwise.
     override var canBecomeKey: Bool { true }
 
+    override func orderOut(_ sender: Any?) {
+        onUse()
+        super.orderOut(sender)
+    }
+
     override func sendEvent(_ event: NSEvent) {
+        if [.keyDown, .leftMouseDown].contains(event.type) { onUse() }
         if event.type == .keyDown, handle(event) { return }
         super.sendEvent(event)
     }

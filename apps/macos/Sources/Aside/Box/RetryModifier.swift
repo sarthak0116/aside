@@ -7,18 +7,11 @@ struct RetryModifier: ViewModifier {
     let onRetry: () -> Void
 
     func body(content: Content) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 4) {
             content
             if isShown {
-                Button(action: onRetry) {
-                    Text("Try again")
-                        .font(.system(size: textSize - 2))
-                        .frame(minHeight: 24)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(HoverStyle(outset: 7))
-                .padding(.vertical, -6)
-                .help("Replace this answer with a new one")
+                IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
+                    .padding(.vertical, -6)
             }
         }
     }
