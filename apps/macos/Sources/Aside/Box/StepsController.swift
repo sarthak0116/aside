@@ -15,6 +15,7 @@ final class StepsController {
         // Files belong to a question, and there is no input here.
         panel.dropTarget.unregisterDraggedTypes()
         panel.onClose = onClose
+        panel.onMove = { [steps] in steps.move(by: $0) }
         steps.onStep = { [panel] in panel.announce($0) }
         // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
         steps.onHeightChange = { [panel] height in
@@ -29,11 +30,15 @@ final class StepsController {
     }
 
     func close() { panel.orderOut(nil) }
+
+    /// Where the steps are on the screen. The user may have moved them.
+    var place: NSRect? { panel.isVisible ? panel.box : nil }
 }
 
 /// Floats like the box, but a click on it leaves the keyboard with the app the user works in.
 final class StepsPanel: BoxPanel {
     var onClose: () -> Void = {}
+    var onMove: (Int) -> Void = { _ in }
     private var isOpening = false
 
     /// Only opening takes the keyboard, as the box had it already. This lets Esc work until the user clicks an app.
@@ -47,10 +52,18 @@ final class StepsPanel: BoxPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        let escapeKey: UInt16 = 53
-        if event.type == .keyDown, event.keyCode == escapeKey { return onClose() }
-        super.sendEvent(event)
+        let escapeKey: UInt16 = 53, leftArrow: UInt16 = 123, rightArrow: UInt16 = 124
+        guard event.type == .keyDown else { return super.sendEvent(event) }
+        switch event.keyCode {
+        case escapeKey: onClose()
+        case leftArrow: onMove(-1)
+        case rightArrow: onMove(1)
+        default: super.sendEvent(event)
+        }
     }
+
+    /// Back to the chat, like Esc.
+    override func performClose(_ sender: Any?) { onClose() }
 }
 
 /// Without this, the first click on a window that has no keyboard focus does nothing.

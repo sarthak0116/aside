@@ -32,7 +32,10 @@ struct TurnView: View {
                     .padding(.bottom, -4)
             }
             Text(turn.question)
+                // Text that can be selected ignores a label of its own.
+                .accessibilityElement(children: .combine)
                 .accessibilityLabel("You asked: \(turn.question)")
+                .accessibilityAddTraits(.isHeader)
                 .font(.system(size: textSize))
                 .padding(.horizontal, Flight.bubblePadding.width)
                 .padding(.vertical, Flight.bubblePadding.height)
@@ -79,7 +82,7 @@ struct TurnView: View {
                     .transition(.makingRoom)
             }
             if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil {
-                CopyButton(label: "Copy Answer", keys: "⇧⌘C", id: "\(turn.id)", textSize: textSize, copier: copier) {
+                CopyButton(label: "Copy Answer", keys: isLast ? "⇧⌘C" : "", id: "\(turn.id)", textSize: textSize, copier: copier) {
                     copier.copy(answer: turn.answer, id: "\(turn.id)")
                 }
                     .padding(.vertical, -6)
@@ -121,7 +124,8 @@ private struct ListView: View {
                     AnswerText(text: item.text, textSize: textSize, formulaWidth: formulaWidth)
                 }
                 .padding(.leading, Double(item.indent) * textSize / 2)
-                .accessibilityElement(children: .combine)
+                // Combining would hide links from VoiceOver.
+                .accessibilityElement(children: item.text.contains("http") ? .contain : .combine)
             }
         }
         .font(.system(size: textSize))

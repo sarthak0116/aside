@@ -1,4 +1,5 @@
 import AppKit
+import AsideCore
 import Testing
 @testable import Aside
 
@@ -30,6 +31,47 @@ struct BoxPanelTests {
         let editor = editor()
         editor.isEditable = false
         #expect(!BoxPanel.startsEdit(in: editor, modifiers: arrow))
+    }
+
+    /// The real box, off screen and without the keyboard, so this does not disturb the user.
+    @Test func typingAfterAClickOnAnAnswerGoesToTheInput() async throws {
+        let panel = BoxController(chat: Chat(findClaude: { nil })).panel
+        panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(100))
+        func type(_ text: String, _ key: UInt16) throws {
+            panel.sendEvent(try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: key
+            )))
+        }
+        for (text, key) in [("h", UInt16(4)), ("i", 34)] {
+            panel.makeFirstResponder(nil)
+            #expect(!(panel.firstResponder is NSTextView))
+            try type(text, key)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect((panel.firstResponder as? NSTextView)?.string == "hi")
+    }
+
+    @Test func pageKeysScrollAndCmdWCloses() throws {
+        let panel = BoxPanel(content: NSView())
+        panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        var pages: [CGFloat] = []
+        panel.onPage = { pages.append($0) }
+        for key in [UInt16(121), 116] {
+            panel.sendEvent(try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .function, timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, characters: "\u{f72d}", charactersIgnoringModifiers: "\u{f72d}", isARepeat: false, keyCode: key
+            )))
+        }
+        #expect(pages == [1, -1])
+        #expect(panel.validateMenuItem(NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")))
+        panel.performClose(nil)
+        #expect(!panel.isVisible)
     }
 
     @Test func escapeCancelsAnEditBeforeItHidesTheBox() throws {

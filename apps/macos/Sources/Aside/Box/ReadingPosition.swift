@@ -28,10 +28,12 @@ final class ReadingPosition: ObservableObject {
     /// Scrolling by hand hands control to the reader until the next question.
     func userScrolled() { isFollowing = false }
 
-    func showMore() {
+    func showMore() { page(by: 1) }
+
+    /// Keeps one line in view, so the reader does not lose their place.
+    func page(by pages: CGFloat) {
         isFollowing = false
-        // Keep the last line in view, so the reader does not lose their place.
-        let next = min(visible.minY + visibleHeight - 32, contentHeight - visibleHeight)
+        let next = max(0, min(visible.minY + pages * (visibleHeight - 32), contentHeight - visibleHeight))
         withAnimation(Motion.isReduced ? nil : Motion.scrolling) { position.scrollTo(y: next) }
     }
 

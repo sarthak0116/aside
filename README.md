@@ -39,7 +39,8 @@ open /Applications/Aside.app
 | Cmd+N | New chat |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
-| Esc | Hide the box, or cancel an edit |
+| Page Up, Page Down | Scroll the chat |
+| Esc, Cmd+W | Hide the box, or cancel an edit |
 | Up Arrow in an empty box | Edit your last question and ask it again |
 
 You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.

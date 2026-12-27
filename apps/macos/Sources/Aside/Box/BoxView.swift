@@ -34,10 +34,10 @@ final class BoxState: ObservableObject {
     func submit(to chat: Chat, reduceMotion: Bool = Motion.isReduced) {
         guard !chat.isAnswering else { return }
         // A file added a moment ago must not miss its question, so wait for it.
-        if edit == nil, let loading = chat.loading {
-            let question = draft
+        if let loading = chat.loading {
+            let question = draft, turn = edit?.turn
             Task { @MainActor in
-                if await loading.value, draft == question, edit == nil { submit(to: chat) }
+                if await loading.value, draft == question, edit?.turn == turn { submit(to: chat) }
             }
             return
         }
@@ -211,7 +211,7 @@ struct BoxView: View {
 
     private var moreButton: some View {
         Button(action: reader.showMore) {
-            Label("More", systemImage: "arrow.down")
+            MoreLabel(copier: state.copier, answers: chat.turns.map { "\($0.id)" })
                 .font(.system(size: 11, weight: .medium))
                 .padding(.horizontal, 10)
                 .frame(height: 24)
@@ -238,7 +238,11 @@ struct BoxView: View {
         // The buttons stay beside the last line of a long question.
         let row = max(26, state.textSize + 10)
         return HStack(alignment: .bottom, spacing: 8) {
-            IconButton(symbol: "plus", label: "Add Files", keys: "⌘O", size: 13, lightsUp: false, action: state.onAddFiles)
+            // Reading can take a while, for example if a file is still in iCloud.
+            IconButton(
+                symbol: chat.loading == nil ? "plus" : "hourglass", label: chat.loading == nil ? "Add Files" : "Adding Files…",
+                keys: chat.loading == nil ? "⌘O" : "", size: 13, lightsUp: false, action: state.onAddFiles
+            )
                 .frame(height: row)
             TextField(
                 "Question",
@@ -331,6 +335,17 @@ struct BoxView: View {
         .disabled(!isActive)
         .tip(chat.isAnswering ? "Stop" : "Send", keys: chat.isAnswering ? "⌘." : "↩")
         .accessibilityLabel(chat.isAnswering ? "Stop" : "Send")
+    }
+}
+
+/// Cmd+Shift+C copies an answer whose Copy button can be below the edge, so this says that it worked.
+private struct MoreLabel: View {
+    @ObservedObject var copier: Copier
+    let answers: [String]
+
+    var body: some View {
+        let isCopied = copier.copiedID.map(answers.contains) == true
+        Label(isCopied ? "Copied" : "More", systemImage: isCopied ? "checkmark" : "arrow.down")
     }
 }
 

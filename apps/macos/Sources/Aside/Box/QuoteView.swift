@@ -47,6 +47,8 @@ struct QuotePreview: View {
             Image(systemName: "text.quote").accessibilityHidden(true)
             Text(quote.preview)
                 .lineLimit(lineLimit)
+                // Text that can be selected ignores a label of its own.
+                .accessibilityElement(children: .combine)
                 .accessibilityLabel("Selected text: \(quote.preview)")
         }
         .font(.system(size: textSize - 1))

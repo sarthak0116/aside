@@ -12,6 +12,10 @@ class BoxPanel: NSPanel {
     var onEscape: () -> Bool = { false }
     /// Gets keys and clicks first. Returns true if nothing else should get them.
     var onEvent: (NSEvent) -> Bool = { _ in false }
+    /// Puts the cursor in the input.
+    var onFocus: () -> Void = {}
+    /// Scrolls the chat by this many pages.
+    var onPage: (CGFloat) -> Void = { _ in }
     /// The box closed, or the user went on in another window.
     var onLeave: () -> Void = {}
     let dropTarget = DropTarget()
@@ -35,6 +39,8 @@ class BoxPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
+        // Not visible. VoiceOver says it when the box opens.
+        title = "Aside"
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isOpaque = false
@@ -112,6 +118,14 @@ class BoxPanel: NSPanel {
         onUse()
         onLeave()
         super.orderOut(sender)
+        PreviousApp.giveBack()
+    }
+
+    /// Cmd+W. macOS refuses it for a window without a close button.
+    override func performClose(_ sender: Any?) { orderOut(nil) }
+
+    override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action == #selector(performClose(_:)) || super.validateMenuItem(item)
     }
 
     override func resignKey() {
@@ -132,8 +146,14 @@ class BoxPanel: NSPanel {
         let editor = firstResponder as? NSTextView
         // Esc and Return belong to the input method while it is composing a word.
         if editor?.hasMarkedText() == true { return false }
+        // Not the space bar, because it presses a button that has the focus.
+        if event.modifierFlags.isDisjoint(with: [.command, .control, .function]),
+           event.characters?.contains(where: { $0.isLetter || $0.isNumber || $0.isPunctuation || $0.isSymbol }) == true {
+            focusInput()
+        }
 
         let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53, upArrow: UInt16 = 126
+        let pageUp: UInt16 = 116, pageDown: UInt16 = 121
         switch event.keyCode {
         case escapeKey:
             if !onEscape() { orderOut(nil) }
@@ -150,9 +170,21 @@ class BoxPanel: NSPanel {
         case upArrow:
             guard let editor, Self.startsEdit(in: editor, modifiers: event.modifierFlags) else { return false }
             return onEdit()
+        case pageUp, pageDown:
+            onPage(event.keyCode == pageUp ? -1 : 1)
+            return true
         default:
             return false
         }
+    }
+
+    /// A click on an answer takes the keyboard from the input. Typing and pasting give it back.
+    func focusInput() {
+        guard (firstResponder as? NSTextView)?.isEditable != true else { return }
+        onFocus()
+        contentView?.layoutSubtreeIfNeeded()
+        // SwiftUI selects the whole draft, which the next key would replace.
+        (firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
     }
 
     /// Only in an empty input, because in text the key moves the cursor.

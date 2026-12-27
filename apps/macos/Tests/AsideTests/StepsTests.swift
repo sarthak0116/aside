@@ -25,15 +25,23 @@ struct StepsTests {
         #expect(steps.index == 0)
     }
 
-    @Test func escapeClosesThePanel() throws {
+    @Test func followsTheKeyboard() throws {
         let panel = StepsPanel(content: NSView())
-        var closeCount = 0
+        var closeCount = 0, moves: [Int] = []
         panel.onClose = { closeCount += 1 }
-        panel.sendEvent(try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
-            context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
-        )))
+        panel.onMove = { moves.append($0) }
+        let escape: UInt16 = 53, leftArrow: UInt16 = 123, rightArrow: UInt16 = 124
+        for key in [rightArrow, leftArrow, escape] {
+            panel.sendEvent(try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: key
+            )))
+        }
+        #expect(moves == [1, -1])
         #expect(closeCount == 1)
+        // Cmd+W
+        panel.performClose(nil)
+        #expect(closeCount == 2)
     }
 
     @Test func growsUpwards() {
