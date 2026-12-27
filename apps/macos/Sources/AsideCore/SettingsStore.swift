@@ -4,7 +4,7 @@ import Foundation
 /// Keeps the settings and the settings file the same, in both directions. Use it from the main thread.
 public final class SettingsStore: ObservableObject {
     @Published public private(set) var settings = Settings()
-    /// What is wrong with the file, or nil.
+    /// Why the file cannot be used or saved, or nil.
     @Published public private(set) var problem: String?
 
     public let file: URL
@@ -20,7 +20,6 @@ public final class SettingsStore: ObservableObject {
 
     public init(file: URL = defaultFile) {
         self.file = file
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         isNew = !FileManager.default.fileExists(atPath: file.path)
         if isNew { save() }
         // The user may have turned saving off in a file that cannot be read now, so save nothing until it can.
@@ -39,11 +38,12 @@ public final class SettingsStore: ObservableObject {
         save()
     }
 
-    private func load() {
+    public func load() {
         // The file is briefly missing while some editors save.
         guard let data = try? Data(contentsOf: file) else { return }
         let result = Settings.read(data, current: settings)
-        let newProblem = result.problems.isEmpty ? nil : result.problems.joined(separator: "\n")
+        let newProblem = result.problems.isEmpty ? nil
+            : result.problems.joined(separator: "\n") + "\n\nAside is using the last working value."
         if result.settings != settings { settings = result.settings }
         if newProblem != problem { problem = newProblem }
     }
@@ -52,14 +52,19 @@ public final class SettingsStore: ObservableObject {
         var json: [String: Any] = [:]
         if let data = try? Data(contentsOf: file) {
             // Never overwrite a file the user is still fixing.
-            guard let existing = Settings.parse(data) else { return }
+            guard let existing = Settings.parse(data) else { return load() }
             json = existing
         }
         // Merging keeps settings that this version does not know.
         json.merge(settings.json) { $1 }
         guard let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return }
         // Resolving keeps the link when the file is a symlink into a dotfiles folder.
-        try? (data + Data("\n".utf8)).write(to: file.resolvingSymlinksInPath(), options: .atomic)
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try (data + Data("\n".utf8)).write(to: file.resolvingSymlinksInPath(), options: .atomic)
+        } catch {
+            problem = "Aside can't save changes to the file. \(error.localizedDescription)"
+        }
     }
 
     private func watch(_ url: URL) -> DispatchSourceFileSystemObject? {
