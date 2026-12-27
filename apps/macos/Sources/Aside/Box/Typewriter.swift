@@ -16,7 +16,8 @@ final class Typewriter: ObservableObject {
     func update(with turn: Turn?) {
         if turn?.id != turnID {
             turnID = turn?.id
-            shownCount = 0
+            // A new turn has no answer yet. One that was brought back has, and it was already typed out once.
+            shownCount = turn?.answer.count ?? 0
         }
         answer = turn?.answer ?? ""
         answerCount = answer.count
