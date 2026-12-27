@@ -267,6 +267,32 @@ struct ChatTests {
         #expect(chat.turns.map(\.answer) == ["opus", ""])
     }
 
+    @Test func stoppingARetryBeforeItsTextBringsBackTheOldAnswer() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.retry()
+        chat.stop(shownCount: 0)
+        #expect(!chat.isAnswering)
+        #expect(chat.turns.map(\.answer) == ["Canberra"])
+        #expect(!chat.turns[0].wasStopped)
+        chat.send("next")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
+    }
+
+    @Test func aSuccessfulRetryForgetsTheOldAnswer() async throws {
+        let chat = try makeChat()
+        chat.send("which model")
+        try await wait { !chat.isAnswering }
+        #expect(chat.replaced == nil)
+        chat.model = .opus
+        chat.retry()
+        #expect(chat.replaced != nil)
+        try await wait { !chat.isAnswering }
+        #expect(chat.replaced == nil)
+    }
+
     @Test func retryWithoutClaudeKeepsTheOldAnswer() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)

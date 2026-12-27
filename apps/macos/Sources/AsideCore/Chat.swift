@@ -50,7 +50,7 @@ public final class Chat: ObservableObject {
     /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
     private var needsReminder = false
     /// The turn that `retry` asked again. Its answer comes back if the new attempt fails.
-    private var replaced: Turn?
+    private(set) var replaced: Turn?
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
 
@@ -150,10 +150,14 @@ public final class Chat: ObservableObject {
         bringBackReplaced()
     }
 
-    /// Shows the old answer again if the new attempt ended with a problem.
+    /// Shows the old answer again if the new attempt ended with a problem, or was stopped before it had any text.
     private func bringBackReplaced() {
-        guard var old = replaced, !old.answer.isEmpty, let problem = turns.last?.problem else { return }
-        old.problem = problem
+        guard !isAnswering, var old = replaced else { return }
+        // Forget it now, or it could come back in another chat.
+        replaced = nil
+        guard !old.answer.isEmpty, let last = turns.last,
+              last.problem != nil || last.wasStopped && last.answer.isEmpty else { return }
+        old.problem = last.problem
         turns[turns.count - 1] = old
         // This process does not know the old answer. The next one gets it in the reminder.
         quit()
@@ -165,6 +169,7 @@ public final class Chat: ObservableObject {
         turns[index].answer = String(turns[index].answer.prefix(shownCount))
         turns[index].wasStopped = true
         stop()
+        bringBackReplaced()
     }
 
     private func stop() {
@@ -249,7 +254,7 @@ public final class Chat: ObservableObject {
             isAnswering = false
             isSearching = false
         }
-        if !isAnswering { bringBackReplaced() }
+        bringBackReplaced()
     }
 
     private func handleExit(of sender: ClaudeProcess) {
@@ -257,7 +262,7 @@ public final class Chat: ObservableObject {
         if isAnswering, let index = turns.indices.last, turns[index].problem == nil {
             turns[index].problem = .other("Claude stopped unexpectedly.")
         }
-        bringBackReplaced()
         quit()
+        bringBackReplaced()
     }
 }
