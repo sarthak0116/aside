@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Shows, hides and sizes the box.
 final class BoxController {
+    let missedAnswer: MissedAnswer
     private let chat: Chat
     private let state = BoxState()
     private let typewriter = Typewriter()
@@ -24,6 +25,7 @@ final class BoxController {
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
+        missedAnswer = MissedAnswer(chat: chat, window: panel)
         state.onAddFiles = { [weak self] in self?.chooseFiles() }
         panel.dropTarget.onDrop = { [weak self] in
             self?.chat.attach($0)
