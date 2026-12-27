@@ -21,7 +21,6 @@ struct QuoteView: View {
             RemoveButton(label: "Remove the selected text", action: onRemove)
                 .padding(.top, -4)
         }
-        .foregroundStyle(Color(nsColor: .labelColor))
         .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 11))
     }
 }
@@ -35,11 +34,10 @@ struct RemoveButton: View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
         .help(label)
         .accessibilityLabel(label)
     }

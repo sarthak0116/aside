@@ -44,6 +44,8 @@ struct TurnView: View {
                     AnswerText(text: text, textSize: textSize)
                 // This may become a drawing, so do not show an empty code block first.
                 case .code(let language, "") where "svg".hasPrefix(language): EmptyView()
+                case .list(let items):
+                    ListView(items: items, textSize: textSize)
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 case .drawing(let svg, let isComplete):
@@ -82,6 +84,29 @@ struct TurnView: View {
     }
 }
 
+/// Lines that wrap stay to the right of the bullet or number. A single `Text` cannot do that.
+private struct ListView: View {
+    let items: [ListItem]
+    let textSize: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(item.marker).monospacedDigit().frame(minWidth: markerWidth, alignment: .leading)
+                    AnswerText(text: item.text, textSize: textSize)
+                }
+                .padding(.leading, Double(item.indent) * textSize / 2)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .font(.system(size: textSize))
+    }
+
+    /// The same for the whole list, so that 9 and 10 line up.
+    private var markerWidth: Double { Double(items.map(\.marker.count).max() ?? 0) * textSize * 0.55 }
+}
+
 private struct CodeView: View {
     let language: String
     let code: String
@@ -92,7 +117,7 @@ private struct CodeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(language).foregroundStyle(Color(nsColor: .labelColor))
+                Text(language)
                 Spacer()
                 CopyButton(id: id, textSize: textSize, copier: copier) { copier.copy(code, id: id) }
                     .padding(.vertical, -5)
@@ -102,6 +127,9 @@ private struct CodeView: View {
                 Text(code).font(.system(size: textSize - 1, design: .monospaced)).lineSpacing(3)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            // Long lines run to the edge of the block, which shows that there is more.
+            .contentMargins(.horizontal, 12, for: .scrollContent)
+            .padding(.horizontal, -12)
         }
         .padding(EdgeInsets(top: 9, leading: 12, bottom: 10, trailing: 12))
         .background(Color(nsColor: .labelColor).opacity(0.08), in: .rect(cornerRadius: 10))
@@ -120,7 +148,7 @@ private struct ProblemView: View {
         HStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(problem.title).fontWeight(.semibold)
-                Text(problem.message).foregroundStyle(Color(nsColor: .labelColor))
+                Text(problem.message)
             }
             .font(.system(size: textSize))
             Spacer(minLength: 0)
@@ -133,13 +161,12 @@ private struct ProblemView: View {
         Button(action: act) {
             Text(actionTitle)
                 .font(.system(size: textSize - 2, weight: .medium))
-                .foregroundStyle(Color(nsColor: .labelColor))
                 .padding(.horizontal, 11)
                 .frame(height: 26)
                 .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
     }
 
     private var actionTitle: String {

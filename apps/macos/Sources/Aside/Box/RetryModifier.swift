@@ -12,12 +12,11 @@ struct RetryModifier: ViewModifier {
             if isShown {
                 Button(action: onRetry) {
                     Text("Try again")
-                        .font(.system(size: textSize - 2, weight: .medium))
-                        .foregroundStyle(Color(nsColor: .labelColor))
+                        .font(.system(size: textSize - 2))
                         .frame(minHeight: 24)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverStyle(outset: 7))
                 .padding(.vertical, -6)
                 .help("Replace this answer with a new one")
             }

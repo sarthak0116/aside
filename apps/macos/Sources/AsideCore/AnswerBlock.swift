@@ -1,8 +1,17 @@
 import Foundation
 
-/// A piece of an answer: ordinary text, a code block or a drawing.
+public struct ListItem: Equatable {
+    /// How many spaces the item is indented by.
+    public let indent: Int
+    /// A bullet or a number such as "1."
+    public let marker: String
+    public fileprivate(set) var text: String
+}
+
+/// A piece of an answer: ordinary text, a list, a code block or a drawing.
 public enum AnswerBlock: Equatable {
     case text(String)
+    case list([ListItem])
     case code(language: String, String)
     /// A whole SVG. It is not complete while it is being written, or if it was cut off.
     case drawing(svg: String, isComplete: Bool)
@@ -21,8 +30,8 @@ public enum AnswerBlock: Equatable {
                 blocks.append(.drawing(svg: content, isComplete: isClosed))
             } else if let language {
                 blocks.append(.code(language: language, content))
-            } else if !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                blocks.append(.text(content.trimmingCharacters(in: .newlines)))
+            } else {
+                blocks += splitLists(content)
             }
         }
 
@@ -53,18 +62,56 @@ public enum AnswerBlock: Equatable {
         return svg
     }
 
+    private static func splitLists(_ content: String) -> [AnswerBlock] {
+        var blocks: [AnswerBlock] = []
+        var lines: [Substring] = []
+        var items: [ListItem] = []
+
+        func finishText() {
+            let text = lines.joined(separator: "\n")
+            lines = []
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                blocks.append(.text(text.trimmingCharacters(in: .newlines)))
+            }
+        }
+        func finishList() {
+            if !items.isEmpty { blocks.append(.list(items)) }
+            items = []
+        }
+
+        for line in content.split(separator: "\n", omittingEmptySubsequences: false) {
+            if let item = line.replacing("\t", with: "    ").wholeMatch(of: #/( *)([-*+]|\d{1,3}[.)]) +(.*)/#) {
+                finishText()
+                let marker = item.2.first!.isNumber ? String(item.2) : "•"
+                items.append(ListItem(indent: item.1.count, marker: marker, text: String(item.3)))
+            } else if items.isEmpty {
+                lines.append(line)
+            } else if line.first?.isWhitespace == true, line.contains(where: { !$0.isWhitespace }) {
+                // An indented line still belongs to the item above it.
+                items[items.count - 1].text += "\n" + line.trimmingCharacters(in: .whitespaces)
+            } else if !line.isEmpty {
+                finishList()
+                lines.append(line)
+            }
+        }
+        finishText()
+        finishList()
+        return blocks
+    }
+
     /// The answer without Markdown symbols, for reading aloud.
     public static func plainText(_ markdown: String) -> String {
         parse(markdown).map {
             switch $0 {
             case .text(let text): String(format(text).characters)
+            case .list(let items): items.map { "\($0.marker) \(String(format($0.text).characters))" }.joined(separator: "\n")
             case .code(_, let code): code
             case .drawing(let svg, _): Drawing.label(of: svg)
             }
         }.joined(separator: "\n")
     }
 
-    /// Formats headings, list bullets and inline Markdown such as bold, code and links.
+    /// Formats headings and inline Markdown such as bold, code and links.
     public static func format(_ text: String) -> AttributedString {
         var result = AttributedString()
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
@@ -80,8 +127,6 @@ public enum AnswerBlock: Equatable {
         if let heading = line.prefixMatch(of: #/\#{1,6} +/#) {
             line.removeSubrange(heading.range)
             isHeading = true
-        } else if let bullet = line.prefixMatch(of: #/( *)[-*+] +/#) {
-            line.replaceSubrange(bullet.range, with: "\(bullet.1)•  ")
         }
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         var formatted = (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)

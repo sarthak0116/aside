@@ -86,7 +86,6 @@ struct BoxView: View {
                 if let refusal = chat.refusal {
                     Text(refusal)
                         .font(.system(size: state.textSize - 1, weight: .medium))
-                        .foregroundStyle(Color(nsColor: .labelColor))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
                 }
@@ -130,7 +129,7 @@ struct BoxView: View {
 
     private var conversation: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 22) {
                 ForEach(chat.turns) { turn in
                     TurnView(
                         turn: turn,
@@ -184,14 +183,13 @@ struct BoxView: View {
         Button(action: reader.showMore) {
             Label("More", systemImage: "arrow.down")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Color(nsColor: .labelColor))
                 .padding(.horizontal, 10)
                 .frame(height: 24)
                 .background(Color(nsColor: .windowBackgroundColor), in: .capsule)
                 .overlay(Capsule().strokeBorder(Color(nsColor: .separatorColor)))
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
         .padding(.bottom, 8)
     }
 
@@ -217,11 +215,15 @@ struct BoxView: View {
             )
                 .textFieldStyle(.plain)
                 .font(.system(size: state.textSize + 1))
+                // The default is paler than the prompt in light mode.
+                .foregroundStyle(Color(nsColor: .textColor))
                 .lineLimit(1...5)
                 .focused($isInputFocused)
                 .modifier(PromptFade(animatableData: state.flight.progress, isEmpty: state.draft.isEmpty))
                 .followsFlight(state.flight)
                 .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .named(Self.space)).origin }) { state.inputOrigin = $0 }
+                // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
+                .padding(.vertical, 2)
             if !chat.turns.isEmpty {
                 iconButton("square.and.pencil", "New Chat", help: "New Chat (Cmd+N)", action: onNewChat)
             } else if !chat.lastChat.isEmpty {
@@ -245,11 +247,10 @@ struct BoxView: View {
         Button(action: state.onAddFiles) {
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
         .help("Add Files (Cmd+O)")
         .accessibilityLabel("Add Files")
     }
@@ -260,11 +261,10 @@ struct BoxView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
         .help(help)
         .accessibilityLabel(label)
     }
@@ -282,14 +282,13 @@ struct BoxView: View {
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(Color(nsColor: .labelColor))
             .padding(.horizontal, 9)
             .frame(height: 24)
             .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
             .contentShape(.capsule)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("Model: \(chat.model.name)")

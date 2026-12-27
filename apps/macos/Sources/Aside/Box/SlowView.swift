@@ -17,8 +17,7 @@ struct SlowView: View {
                     .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
                     .contentShape(.capsule)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(HoverStyle())
         }
-        .foregroundStyle(Color(nsColor: .labelColor))
     }
 }
