@@ -4,9 +4,11 @@ import SwiftUI
 
 /// Shows, hides and sizes the box.
 final class BoxController {
+    let missedAnswer: MissedAnswer
     private let chat: Chat
     private let state = BoxState()
     private let typewriter = Typewriter()
+    private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
     private let panel: BoxPanel
     private let announcer: Announcer
 
@@ -14,8 +16,8 @@ final class BoxController {
         self.chat = chat
         let hostingView = NSHostingView(rootView: BoxView(
             chat: chat, state: state, typewriter: typewriter, reader: state.reader,
-            onNewChat: { [chat, state] in
-                chat.startNewChat()
+            onNewChat: { [chat, state, typewriter] in
+                chat.startNewChat(shownCount: typewriter.shownCount)
                 state.openCount += 1
             },
             onStop: { [chat, typewriter] in chat.stop(shownCount: typewriter.shownCount) }
@@ -24,16 +26,19 @@ final class BoxController {
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
+        missedAnswer = MissedAnswer(chat: chat, window: panel)
         state.onAddFiles = { [weak self] in self?.chooseFiles() }
         panel.dropTarget.onDrop = { [weak self] in
             self?.chat.attach($0)
             self?.show()
         }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
+        panel.lastQuestion = { [chat] in chat.turns.last?.question }
         state.onHeightChange = { [weak self] height in
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             DispatchQueue.main.async { self?.resize(to: height) }
         }
+        state.onFollow = { [weak self] in self?.follow($0) }
     }
 
     func apply(_ settings: AsideCore.Settings) {
@@ -50,13 +55,40 @@ final class BoxController {
 
     func stop() { chat.stop(shownCount: typewriter.shownCount) }
 
+    func startNewChat() {
+        chat.startNewChat(shownCount: typewriter.shownCount)
+        show()
+    }
+
+    func bringBackLastChat() {
+        chat.bringBackLastChat()
+        show()
+    }
+
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
         guard let turn = finished.last(where: { !$0.answer.isEmpty }) else { return }
-        state.copier.copy(turn.answer, id: "\(turn.id)")
+        guard let svg = AnswerBlock.onlyDrawing(in: turn.answer) else {
+            state.copier.copy(answer: turn.answer, id: "\(turn.id)")
+            return
+        }
+        Task { [copier = state.copier] in
+            // The drawing's own button says "Copied". The drawing is the first block, which is number 0.
+            if let picture = await RenderedDrawing.make(from: svg) {
+                copier.copy(picture, id: "\(turn.id)-0")
+            } else {
+                copier.copy(svg, id: "\(turn.id)-0-svg")
+            }
+        }
+    }
+
+    private func follow(_ steps: [AnswerStep]) {
+        self.steps.open(steps, at: panel.frame)
+        panel.orderOut(nil)
     }
 
     func show() {
+        steps.close()
         chat.prepare()
         if !panel.isVisible { moveToActiveScreen() }
         panel.makeKeyAndOrderFront(nil)

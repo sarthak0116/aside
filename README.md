@@ -29,12 +29,19 @@ open /Applications/Aside.app
 | Keys | Action |
 |---|---|
 | Option+Shift+Space | Open or hide the box |
+| Cmd+Shift+T | Bring back the last chat |
 | Enter | Send |
 | Shift+Enter | New line |
+| Cmd+. | Stop the answer |
+| Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Esc | Hide the box |
+| Up Arrow in an empty box | Edit the last question |
 
 The menu bar icon has options to change the shortcut and start Aside at login.
+
+When an answer is a list of steps, press Follow to see one step at a time in a small box over the app you need them in.
 
 Other settings are in a file. See [Settings](docs/settings.md).
 
