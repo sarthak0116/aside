@@ -1,0 +1,23 @@
+<!-- An aside is written in (parentheses). Here they hold a small box to type a question in.
+     To update AppIcon.icns after a change, run this in the Resources folder:
+
+     mkdir AppIcon.iconset
+     sips -s format png AppIcon.svg -o AppIcon.iconset/icon_512x512@2x.png
+     iconutil -c icns AppIcon.iconset
+     rm -r AppIcon.iconset
+
+     It has only the largest size on purpose. macOS makes the small ones, and puts a dark frame around ours. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f8a78"/>
+      <stop offset="1" stop-color="#0c4f4a"/>
+    </linearGradient>
+  </defs>
+  <!-- The shape macOS uses for icons: 824 points wide in a canvas of 1024. -->
+  <path fill="url(#green)" d="M924 512L924 640.6C924 722.2 924 763 910.1 806.9C892.7 854.9 854.9 892.7 806.9 910.1C763 924 722.2 924 640.6 924L383.4 924C301.8 924 261 924 217.1 910.1C169.1 892.7 131.3 854.9 113.9 806.9C100 763 100 722.2 100 640.6L100 383.4C100 301.8 100 261 113.9 217.1C131.3 169.1 169.1 131.3 217.1 113.9C261 100 301.8 100 383.4 100L640.6 100C722.2 100 763 100 806.9 113.9C854.9 131.3 892.7 169.1 910.1 217.1C924 261 924 301.8 924 383.4Z"/>
+  <path fill="none" stroke="#ffffff" stroke-width="88" stroke-linecap="round" d="M350 278Q190 512 350 746M674 278Q834 512 674 746"/>
+  <!-- The sides of the box and the cursor each stay in one column of the 16 pixel icon, which keeps it sharp. -->
+  <rect x="384" y="416" width="256" height="192" rx="60" fill="#ffd45c"/>
+  <rect x="454" y="464" width="34" height="96" rx="17" fill="#0c4f4a"/>
+</svg>
