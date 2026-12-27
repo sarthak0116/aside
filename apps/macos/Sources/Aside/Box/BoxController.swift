@@ -91,12 +91,14 @@ final class BoxController {
         let screen = panel.screen ?? NSScreen.main
         let glides = panel.isVisible && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
         glide.move(to: height, at: CACurrentMediaTime(), glides: glides)
-        if glides {
-            // Always a new one, because the screen of the last one can be gone.
-            frames?.invalidate()
+        if glides, frames == nil {
             frames = screen?.displayLink(target: self, selector: #selector(showFrame))
             // Common mode keeps the box moving while the user scrolls.
             frames?.add(to: .main, forMode: .common)
+        }
+        if glides {
+            // The frames stop when the screen sleeps or is unplugged. The box must still reach its height.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.move + 0.05) { [weak self] in self?.showFrame() }
         }
         showFrame()
     }
