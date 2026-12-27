@@ -73,13 +73,13 @@ struct DrawingTests {
         _ = await Drawing(svg: svg(deep))?.png()
     }
 
-    /// Ten copies of ten copies and so on would take all memory and never end.
-    @Test func givesUpOnEndlessWork() async {
+    /// Ten copies of ten copies and so on never end on macOS 27. macOS 26 stops by itself and gives a picture.
+    @Test(.timeLimit(.minutes(1))) func endsEndlessWork() async throws {
         let levels = (1...9).map { level in
             "<g id=\"a\(level)\">" + String(repeating: "<use xlink:href=\"#a\(level - 1)\"/>", count: 10) + "</g>"
         }
         let bomb = "<defs><g id=\"a0\">\(Self.square)</g>\(levels.joined())</defs><use xlink:href=\"#a9\"/>"
-        #expect(await Drawing(svg: svg(bomb))?.png() == nil)
+        _ = await (try #require(Drawing(svg: svg(bomb)))).png()
     }
 
     @Test func loadsNothingFromFiles() async throws {
