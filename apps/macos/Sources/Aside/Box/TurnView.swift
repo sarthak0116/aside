@@ -17,6 +17,11 @@ struct TurnView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let image = turn.image {
+                PastedImagePreview(image: image)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.bottom, -4)
+            }
             if let quote = turn.quote {
                 QuotePreview(quote: quote, textSize: textSize)
                     .frame(maxWidth: .infinity, alignment: .trailing)

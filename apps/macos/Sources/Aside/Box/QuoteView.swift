@@ -18,19 +18,30 @@ struct QuoteView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: onRemove) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
-                    .frame(width: 24, height: 24)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, -4)
-            .help("Remove the selected text")
-            .accessibilityLabel("Remove the selected text")
+            RemoveButton(label: "Remove the selected text", action: onRemove)
         }
         .foregroundStyle(Color(nsColor: .labelColor))
         .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 11))
+    }
+}
+
+/// Removes something attached to the next question.
+struct RemoveButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .frame(width: 24, height: 24)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, -4)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 

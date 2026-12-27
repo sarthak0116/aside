@@ -88,6 +88,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func stopAnswer() { box.stop() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
+    /// Keeps the standard name, so macOS can tell that reading the clipboard is part of a paste.
+    @objc private func paste(_ sender: Any?) {
+        if box.pasteImage() { return }
+        // NSApp.sendAction could come back here when no view takes the paste, and never end.
+        NSApp.keyWindow?.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: sender)
+    }
+
     @objc private func makeTextBigger() { setTextSize(store.settings.textSize + 1) }
     @objc private func makeTextSmaller() { setTextSize(store.settings.textSize - 1) }
     @objc private func resetTextSize() { setTextSize(AsideCore.Settings().textSize) }
@@ -158,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         // The capital C means Cmd+Shift+C.
         menu.addItem(withTitle: "Copy Last Answer", action: #selector(copyLastAnswer), keyEquivalent: "C").target = self
-        menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: "Paste", action: #selector(paste(_:)), keyEquivalent: "v").target = self
         menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let item = NSMenuItem()
         item.submenu = menu
