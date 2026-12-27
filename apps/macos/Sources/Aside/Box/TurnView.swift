@@ -5,6 +5,7 @@ import SwiftUI
 /// One question in a bubble on the right, with its answer or problem below on the left.
 struct TurnView: View {
     let turn: Turn
+    let onFollow: ([AnswerStep]) -> Void
     /// The part of the answer typed out so far.
     let answer: String
     let status: String?
@@ -52,6 +53,7 @@ struct TurnView: View {
                 CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
+                    .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, showsAction: isLast, onRetry: onRetry)

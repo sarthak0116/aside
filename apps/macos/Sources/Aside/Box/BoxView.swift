@@ -11,6 +11,7 @@ final class BoxState: ObservableObject {
     @Published var conversationHeight: CGFloat = 0
     let reader = ReadingPosition()
     let copier = Copier()
+    var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onHeightChange: (CGFloat) -> Void = { _ in }
@@ -99,6 +100,7 @@ struct BoxView: View {
                 ForEach(chat.turns) { turn in
                     TurnView(
                         turn: turn,
+                        onFollow: state.onFollow,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,

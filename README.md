@@ -41,6 +41,8 @@ open /Applications/Aside.app
 
 The menu bar icon has options to change the shortcut and start Aside at login.
 
+When an answer is a list of steps, press Follow to see one step at a time in a small box over the app you need them in.
+
 Other settings are in a file. See [Settings](docs/settings.md).
 
 ## Ask about selected text
