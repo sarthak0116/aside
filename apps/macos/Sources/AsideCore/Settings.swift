@@ -2,11 +2,11 @@ import Foundation
 
 /// Everything the user can change. See docs/settings.md.
 public struct Settings: Equatable {
-    public static let chatHeights = 160.0...2000.0
-    /// How high the chat can get in points before it scrolls.
-    public var chatHeight = 420.0
     /// How solid the glass is, from 0 (clear) to 1 (solid).
     public var glassTint = 0.5
+    public static let heights = 120.0...2000.0
+    /// The height of the box in points, or 0 to fit the chat.
+    public var height = 0.0
     public var model = ClaudeModel.sonnet
     /// Keeps the last chats on this Mac.
     public var saveChats = true
@@ -25,7 +25,7 @@ public struct Settings: Equatable {
         // A plain Double such as 0.55 is written as 0.55000000000000004.
         func decimal(_ number: Double) -> NSDecimalNumber { NSDecimalNumber(string: "\(number)") }
         return [
-            "chatHeight": decimal(chatHeight), "glassTint": decimal(glassTint), "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
+            "glassTint": decimal(glassTint), "height": decimal(height), "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
             "textSize": decimal(textSize), "typingAnimation": typingAnimation, "width": decimal(width),
         ]
     }
@@ -51,8 +51,10 @@ public struct Settings: Equatable {
             }
         }
 
-        read("chatHeight", into: \.chatHeight, expected: "a number from 160 to 2000") { number($0, in: chatHeights) }
         read("glassTint", into: \.glassTint, expected: "a number from 0 to 1") { number($0, in: 0...1) }
+        read("height", into: \.height, expected: "0 or a number from 120 to 2000") {
+            number($0, in: 0...0) ?? number($0, in: heights)
+        }
         read("model", into: \.model, expected: ClaudeModel.allCases.map(\.rawValue).formatted(.list(type: .or))) {
             ($0 as? String).flatMap { ClaudeModel(rawValue: $0.lowercased()) }
         }

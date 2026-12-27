@@ -17,8 +17,7 @@ struct ResizeTests {
     }
 
     @Test func everyEdgeAndCornerCanBeDragged() {
-        let (panel, edges) = makePanel()
-        edges.forEach { $0.allowsHeight = true }
+        let (panel, _) = makePanel()
         #expect(edge(panel, 2, 150)?.position == .left)
         #expect(edge(panel, 518, 150)?.position == .right)
         #expect(edge(panel, 260, 298)?.position == .top)
@@ -26,13 +25,6 @@ struct ResizeTests {
         #expect(edge(panel, 9, 291)?.position == .topLeft)
         #expect(edge(panel, 511, 9)?.position == .bottomRight)
         #expect(edge(panel, 260, 150) == nil)
-    }
-
-    @Test func onlyTheWidthOfAShortBoxChanges() {
-        let (panel, _) = makePanel()
-        #expect(edge(panel, 260, 298) == nil)
-        #expect(edge(panel, 2, 150)?.changesWidth == true)
-        #expect(edge(panel, 9, 291)?.changesHeight == false)
     }
 
     @Test func aPressOnAnEdgeResizesInsteadOfMovingTheBox() throws {
@@ -71,14 +63,18 @@ struct ResizeTests {
         #expect(panel.box.maxY == 700)
     }
 
-    @Test func aShortChatDoesNotLowerTheLimit() {
-        func height(content: CGFloat, growth: CGFloat) -> CGFloat {
-            BoxController.chatHeight(content: content, limit: 420, growth: growth)
+    @Test func theBoxHasTheChosenHeightOrFitsItsChat() {
+        func height(_ chosen: CGFloat, conversation: CGFloat, composer: CGFloat = 45) -> CGFloat {
+            BoxController.boxHeight(chosen: chosen, composer: composer, conversation: conversation)
         }
-        #expect(height(content: 1000, growth: 50) == 470)
-        #expect(height(content: 1000, growth: -50) == 370)
-        #expect(height(content: 200, growth: 0) == 420)
-        #expect(height(content: 200, growth: 30) == 420)
-        #expect(height(content: 200, growth: -30) == 170)
+        #expect(height(0, conversation: 0) == 45)
+        #expect(height(0, conversation: 100) == 145)
+        #expect(height(0, conversation: 1000) == 465)
+        // Short, long and empty chats.
+        #expect(height(600, conversation: 100) == 600)
+        #expect(height(200, conversation: 1000) == 200)
+        #expect(height(300, conversation: 0) == 300)
+        // The input and a part of the chat always fit.
+        #expect(height(120, conversation: 1000, composer: 150) == 210)
     }
 }

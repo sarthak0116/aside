@@ -19,18 +19,16 @@ final class BoxController {
     private var frames: CADisplayLink?
     /// The input when the height last changed.
     private var lastDraft = ""
-    /// Gets the new width of the box and the new height of the chat when the user has resized the box.
-    var onResize: (_ width: Double, _ chatHeight: Double) -> Void = { _, _ in }
+    /// Gets the new width of the box and the new height when the user has resized the box.
+    var onResize: (_ width: Double, _ height: Double) -> Void = { _, _ in }
     /// The size the user chose. The box is smaller on a screen that is too small for it.
     private var width = AsideCore.Settings().width
-    private var chatHeight = AsideCore.Settings().chatHeight
-    /// The box, the height of its chat and the most that could be, when the user started to resize it.
-    private var resizeStart: (box: NSRect, conversation: CGFloat, limit: CGFloat)?
-    private var edgeUpdates: AnyCancellable?
+    private var height = AsideCore.Settings().height
+    /// The box and its chosen height when the user started to resize it.
+    private var resizeStart: (box: NSRect, height: Double)?
 
     init(chat: Chat) {
         self.chat = chat
-        state.maxConversationHeight = chatHeight
         let hostingView = NSHostingView(rootView: BoxView(
             chat: chat, state: state, typewriter: typewriter, reader: state.reader,
             onNewChat: { [chat, state, typewriter] in
@@ -60,43 +58,39 @@ final class BoxController {
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
         heights = state.$composerHeight
             .combineLatest(
-                state.$conversationHeight, state.$maxConversationHeight, chat.$turns.map(\.isEmpty)
-            ) { composer, conversation, limit, isEmpty in
-                composer + (isEmpty ? 0 : min(conversation, limit))
+                state.$conversationHeight, state.$height, chat.$turns.map(\.isEmpty)
+            ) { composer, conversation, height, isEmpty in
+                Self.boxHeight(chosen: height, composer: composer, conversation: isEmpty ? 0 : conversation)
             }
             .removeDuplicates()
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.resize(to: $0) }
-        let edges = panel.addEdges()
-        for edge in edges {
+        for edge in panel.addEdges() {
             edge.onStart = { [weak self, unowned edge] in self?.startResizing(with: edge) }
             edge.onDrag = { [weak self, unowned edge] in self?.resize(with: edge, by: $0) }
             edge.onEnd = { [weak self] in self?.endResizing() }
         }
-        edgeUpdates = state.$conversationHeight.map { $0 > AsideCore.Settings.chatHeights.lowerBound }
-            .removeDuplicates()
-            .sink { allowsHeight in edges.forEach { $0.allowsHeight = allowsHeight } }
     }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
         state.textSize = settings.textSize
         state.glassTint = settings.glassTint
-        (width, chatHeight) = (settings.width, settings.chatHeight)
+        (width, height) = (settings.width, settings.height)
         if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }
     }
 
     /// Gives the box the size the user chose, or what fits on the screen. Its middle stays where it is.
     private func fit(in area: NSRect) {
-        state.maxConversationHeight = min(chatHeight, area.height - 2 * Self.gap - state.composerHeight)
+        state.height = min(height, area.height - 2 * Self.gap)
         let new = min(width, area.width - 2 * Self.gap)
         guard new != panel.box.width else { return }
         panel.box = panel.box.insetBy(dx: (panel.box.width - new) / 2, dy: 0)
     }
 
     private func startResizing(with edge: ResizeEdge) {
-        resizeStart = (panel.box, state.conversationHeight, state.maxConversationHeight)
+        resizeStart = (panel.box, height)
         panel.keepsTop = edge.changesHeight && edge.touches(.bottom)
     }
 
@@ -112,20 +106,24 @@ final class BoxController {
             panel.box = box
         }
         if edge.changesHeight {
-            let heights = AsideCore.Settings.chatHeights
-            let dragged = Self.chatHeight(content: start.conversation, limit: start.limit, growth: growth.height)
-            chatHeight = min(
-                max(dragged, heights.lowerBound), heights.upperBound, area.height - 2 * Self.gap - state.composerHeight
-            ).rounded()
-            state.maxConversationHeight = chatHeight
+            // Making the box wider with a corner is never perfectly level, and must not change the height too.
+            if edge.changesWidth, abs(growth.height) < 10 {
+                height = start.height
+            } else {
+                let heights = AsideCore.Settings.heights
+                // An empty box can go down to its one line.
+                let lowest = chat.turns.isEmpty ? state.composerHeight : heights.lowerBound
+                height = min(max(start.box.height + growth.height, lowest), heights.upperBound, area.height - 2 * Self.gap)
+                    .rounded()
+            }
+            state.height = height
         }
     }
 
-    /// The new limit after the box was dragged. A short chat does not fill the box up to its limit, so making it
-    /// wider with a corner, or trying to make it higher, must not lower the limit.
-    static func chatHeight(content: CGFloat, limit: CGFloat, growth: CGFloat) -> CGFloat {
-        let dragged = min(content, limit) + growth
-        return dragged < content ? dragged : max(limit, dragged)
+    /// The box has the height the user chose, or fits its chat. It never cuts off the input.
+    static func boxHeight(chosen: CGFloat, composer: CGFloat, conversation: CGFloat) -> CGFloat {
+        guard chosen > 0 else { return composer + min(conversation, BoxView.maxConversationHeight) }
+        return max(chosen, composer + min(conversation, BoxView.minConversationHeight))
     }
 
     private func endResizing() {
@@ -133,7 +131,10 @@ final class BoxController {
         DispatchQueue.main.async { [self] in
             resizeStart = nil
             panel.keepsTop = false
-            onResize(width, chatHeight)
+            // An empty box that was dragged down to about one line fits its chat again.
+            if height < AsideCore.Settings.heights.lowerBound { height = 0 }
+            state.height = height
+            onResize(width, height)
         }
     }
 

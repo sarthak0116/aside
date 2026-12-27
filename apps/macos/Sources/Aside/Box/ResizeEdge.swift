@@ -10,10 +10,6 @@ final class ResizeEdge: NSView {
     private static let corner: CGFloat = 12
 
     let position: Position
-    /// A box without a long chat is as high as its content. Only its width can change then.
-    var allowsHeight = false {
-        didSet { if allowsHeight != oldValue { window?.invalidateCursorRects(for: self) } }
-    }
     var onStart: () -> Void = {}
     /// Gets how much bigger the box should be than at the start of the drag.
     var onDrag: (CGSize) -> Void = { _ in }
@@ -23,8 +19,7 @@ final class ResizeEdge: NSView {
     init(_ position: Position, in box: NSRect) {
         self.position = position
         super.init(frame: .zero)
-        let isCorner = (touches(.left) || touches(.right)) && (touches(.top) || touches(.bottom))
-        let size = isCorner ? Self.corner : Self.thickness
+        let size = changesWidth && changesHeight ? Self.corner : Self.thickness
         (frame.origin.x, frame.size.width) = touches(.left) ? (box.minX, size)
             : touches(.right) ? (box.maxX - size, size) : (box.minX + Self.corner, box.width - 2 * Self.corner)
         (frame.origin.y, frame.size.height) = touches(.bottom) ? (box.minY, size)
@@ -40,19 +35,15 @@ final class ResizeEdge: NSView {
     func touches(_ side: Position) -> Bool { position.rawValue & side.rawValue != 0 }
 
     var changesWidth: Bool { touches(.left) || touches(.right) }
-    var changesHeight: Bool { allowsHeight && (touches(.top) || touches(.bottom)) }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { changesWidth || changesHeight ? super.hitTest(point) : nil }
+    var changesHeight: Bool { touches(.top) || touches(.bottom) }
 
     // Dragging the background of the box moves it.
-    override var mouseDownCanMoveWindow: Bool { !(changesWidth || changesHeight) }
+    override var mouseDownCanMoveWindow: Bool { false }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func resetCursorRects() {
-        guard changesWidth || changesHeight else { return }
-        let shown = changesHeight ? position : touches(.left) ? .left : .right
-        addCursorRect(bounds, cursor: .frameResize(position: shown, directions: .all))
+        addCursorRect(bounds, cursor: .frameResize(position: position, directions: .all))
     }
 
     override func mouseDown(with event: NSEvent) {

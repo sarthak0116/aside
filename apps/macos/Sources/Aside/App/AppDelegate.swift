@@ -33,8 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsState.onChangeShortcut = { [weak self] in self?.changeShortcut() }
         settingsState.onOpenFile = { [weak self] in self?.openSettingsFile() }
 
-        box.onResize = { [store] width, chatHeight in
-            store.update { ($0.width, $0.chatHeight) = (width, chatHeight) }
+        box.onResize = { [store] width, height in
+            store.update { ($0.width, $0.height) = (width, height) }
         }
 
         // Published values arrive before they are stored, so wait for the next turn of the main queue.

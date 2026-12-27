@@ -8,7 +8,7 @@ final class ReadingPosition: ObservableObject {
 
     var contentHeight: CGFloat = 0 { didSet { follow() } }
     /// How high the chat can get before it scrolls.
-    var maxHeight: CGFloat = 0 { didSet { if maxHeight != oldValue { follow() } } }
+    var maxHeight = BoxView.maxConversationHeight { didSet { if maxHeight != oldValue { follow() } } }
     /// Where the newest question starts.
     var turnTop: CGFloat = 0 { didSet { follow() } }
     var visible = CGRect.zero {

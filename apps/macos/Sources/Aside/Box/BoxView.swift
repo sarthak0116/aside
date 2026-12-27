@@ -9,12 +9,16 @@ final class BoxState: ObservableObject {
     @Published var textSize = 13.0
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
-    @Published var composerHeight: CGFloat = 0
-    /// How high the chat can get before it scrolls.
-    @Published var maxConversationHeight: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
+    @Published var composerHeight: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
+    /// The height the user gave the box, or 0 if it fits the chat.
+    @Published var height: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
     let reader = ReadingPosition()
     let copier = Copier()
     let tips = Tips()
+    /// How high the chat can get before it scrolls.
+    var maxConversationHeight: CGFloat {
+        height == 0 ? BoxView.maxConversationHeight : max(height - composerHeight, BoxView.minConversationHeight)
+    }
     var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
@@ -56,6 +60,10 @@ final class BoxState: ObservableObject {
 }
 
 struct BoxView: View {
+    /// In a box that fits its chat.
+    static let maxConversationHeight: CGFloat = 420
+    /// What stays visible of the chat when a low box has a high input.
+    static let minConversationHeight: CGFloat = 60
     private static let conversationSpace = "conversation"
     static let space = "box"
 
