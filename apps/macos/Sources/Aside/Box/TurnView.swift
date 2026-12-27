@@ -10,6 +10,7 @@ struct TurnView: View {
     let status: String?
     let textSize: Double
     let isFinished: Bool
+    let isLast: Bool
     let copier: Copier
     let onRetry: () -> Void
 
@@ -40,7 +41,7 @@ struct TurnView: View {
                     .help("Copy the answer (Cmd+Shift+C)")
             }
             if let problem = turn.problem {
-                ProblemView(problem: problem, textSize: textSize, onRetry: onRetry)
+                ProblemView(problem: problem, textSize: textSize, showsAction: isLast, onRetry: onRetry)
             }
         }
         .textSelection(.enabled)
@@ -77,6 +78,8 @@ private struct CodeView: View {
 private struct ProblemView: View {
     let problem: Problem
     let textSize: Double
+    /// Only the newest question can be asked again.
+    let showsAction: Bool
     let onRetry: () -> Void
 
     var body: some View {
@@ -87,18 +90,22 @@ private struct ProblemView: View {
             }
             .font(.system(size: textSize))
             Spacer(minLength: 0)
-            Button(action: act) {
-                Text(actionTitle)
-                    .font(.system(size: textSize - 2, weight: .medium))
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .padding(.horizontal, 11)
-                    .frame(height: 26)
-                    .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
-                    .contentShape(.capsule)
-            }
-            .buttonStyle(.plain)
+            if showsAction { actionButton }
         }
         .padding(.top, 4)
+    }
+
+    private var actionButton: some View {
+        Button(action: act) {
+            Text(actionTitle)
+                .font(.system(size: textSize - 2, weight: .medium))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .padding(.horizontal, 11)
+                .frame(height: 26)
+                .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
     }
 
     private var actionTitle: String {
