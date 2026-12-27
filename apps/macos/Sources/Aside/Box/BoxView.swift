@@ -10,6 +10,7 @@ final class BoxState: ObservableObject {
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
     @Published var composerHeight: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
+    @Published var width: CGFloat = AsideCore.Settings().width
     /// The height the user gave the box, or 0 if it fits the chat.
     @Published var height: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
     let reader = ReadingPosition()
@@ -160,6 +161,8 @@ struct BoxView: View {
                         status: status(of: turn),
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
+                        // Leaves room for the margins and for a list that is indented.
+                        formulaWidth: state.width - 120,
                         isFinished: turn.id != chat.turns.last?.id || !(chat.isAnswering || isTyping),
                         isLast: turn.id == chat.turns.last?.id,
                         flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),

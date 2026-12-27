@@ -98,7 +98,7 @@ extension Text {
     })
 
     /// Text in which the formulas are drawn. One that cannot be drawn stays as it was written.
-    init(_ text: AttributedString, textSize: Double, maximumWidth: CGFloat = 400) {
+    init(_ text: AttributedString, textSize: Double, maximumWidth: CGFloat) {
         var parts = LocalizedStringKey.StringInterpolation(literalCapacity: 0, interpolationCount: 1)
         var start = text.startIndex
         for (formula, range) in text.runs[FormulaAttribute.self] {

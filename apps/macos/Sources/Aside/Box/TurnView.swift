@@ -12,6 +12,7 @@ struct TurnView: View {
     let status: Status?
     let isSlow: Bool
     let textSize: Double
+    let formulaWidth: Double
     let isFinished: Bool
     let isLast: Bool
     let flight: Flight
@@ -42,11 +43,11 @@ struct TurnView: View {
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
                 switch block {
                 case .text(let text):
-                    AnswerText(text: text, textSize: textSize)
+                    AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
                 // This may become a drawing, so do not show an empty code block first.
                 case .code(let language, "") where "svg".hasPrefix(language): EmptyView()
                 case .list(let items):
-                    ListView(items: items, textSize: textSize)
+                    ListView(items: items, textSize: textSize, formulaWidth: formulaWidth)
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 case .math(let latex):
@@ -94,13 +95,14 @@ struct TurnView: View {
 private struct ListView: View {
     let items: [ListItem]
     let textSize: Double
+    let formulaWidth: Double
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(item.marker).monospacedDigit().frame(minWidth: markerWidth, alignment: .leading)
-                    AnswerText(text: item.text, textSize: textSize)
+                    AnswerText(text: item.text, textSize: textSize, formulaWidth: formulaWidth)
                 }
                 .padding(.leading, Double(item.indent) * textSize / 2)
                 .accessibilityElement(children: .combine)

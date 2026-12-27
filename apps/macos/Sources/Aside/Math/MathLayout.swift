@@ -266,7 +266,8 @@ struct MathLayout {
         guard sub != nil || sup != nil else { return base }
         // The font draws a prime at its height and size already.
         let isPrime = if case .symbol(let text, _)? = sup { text.hasPrefix("′") } else { false }
-        let below = sub.map { box(for: $0, style: style.script) }, above = sup.map { box(for: $0, style: isPrime ? style : style.script) }
+        let below = sub.map { self.box(for: $0, style: style.script) }
+        let above = sup.map { self.box(for: $0, style: isPrime ? style : style.script) }
 
         if hasLimits {
             let width = max(base.width, below?.width ?? 0, above?.width ?? 0)

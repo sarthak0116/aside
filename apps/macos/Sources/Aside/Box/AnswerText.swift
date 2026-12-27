@@ -5,10 +5,14 @@ import SwiftUI
 struct AnswerText: View {
     let text: String
     let textSize: Double
+    /// The most room a formula in a sentence can take.
+    let formulaWidth: Double
     @StateObject var formatter = AnswerFormatter()
 
     var body: some View {
-        Text(formatter.format(text, textSize: textSize), textSize: textSize).font(.system(size: textSize)).lineSpacing(3)
+        Text(formatter.format(text, textSize: textSize), textSize: textSize, maximumWidth: formulaWidth)
+            .font(.system(size: textSize))
+            .lineSpacing(3)
     }
 }
 

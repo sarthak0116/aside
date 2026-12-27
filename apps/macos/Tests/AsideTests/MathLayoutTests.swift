@@ -54,8 +54,23 @@ struct MathLayoutTests {
         _ = FormulaImage.make(String(repeating: #"\text{あ}"#, count: 400), isDisplay: true, textSize: 13)
     }
 
+    /// The box can be as narrow as 360 points.
+    @Test func neverMakesTextWiderThanTheBox() throws {
+        let formula = (1...7).map { "x_{\($0)}" }.joined(separator: "+")
+        let natural = try #require(FormulaImage.make(formula, isDisplay: false, textSize: 13)).image.size.width
+        for width in [natural + 1, natural * 0.7] {
+            let view = NSHostingView(rootView: AnswerText(text: "\\(\(formula)\\)", textSize: 13, formulaWidth: width))
+            #expect(view.fittingSize.width <= width + 2)
+            #expect(view.fittingSize.width > width * 0.9)
+        }
+        // Smaller than this is hard to read. The source is text, which goes on in the next line.
+        let text = AnswerBlock.format("\\(\(formula)\\)")
+        #expect(Text(text, textSize: 13, maximumWidth: natural * 0.5) == Text(text))
+        #expect(natural > 100)
+    }
+
     @Test func putsFormulasInTheTextOnlyWhenTheyCanBeDrawn() {
-        func text(_ markdown: String) -> Text { Text(AnswerBlock.format(markdown), textSize: 13) }
+        func text(_ markdown: String) -> Text { Text(AnswerBlock.format(markdown), textSize: 13, maximumWidth: 400) }
         #expect(text(#"a \(x\) b"#) != Text(AnswerBlock.format(#"a \(x\) b"#)))
         for markdown in [#"a \(\frac{1}\) b"#, "a $5 and $10", "a", #"\("# + String(repeating: "x+", count: 200) + #"x\)"#] {
             #expect(text(markdown) == Text(AnswerBlock.format(markdown)))
