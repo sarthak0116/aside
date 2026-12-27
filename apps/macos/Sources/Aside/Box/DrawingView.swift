@@ -26,6 +26,8 @@ struct DrawingView: View {
                     .clipShape(.rect(cornerRadius: 10))
                     .accessibilityLabel(Drawing.label(of: picture.svg))
                     .overlay { DragArea(picture: picture).accessibilityHidden(true) }
+            } else if isDrawing {
+                StatusView(status: .drawing, textSize: textSize)
             } else {
                 Text(message).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
             }
@@ -51,9 +53,10 @@ struct DrawingView: View {
         .task(id: svg) { await loader.load(svg) }
     }
 
+    private var isDrawing: Bool { !loader.isDone && (svg != nil || !isFinished) }
+
     private var message: String {
-        if loader.isDone { return "This drawing can't be shown." }
-        return svg == nil && isFinished ? "This drawing was not finished." : "Drawing…"
+        loader.isDone ? "This drawing can't be shown." : "This drawing was not finished."
     }
 }
 

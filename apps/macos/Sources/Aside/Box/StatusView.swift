@@ -1,0 +1,116 @@
+import AppKit
+import SwiftUI
+
+/// What Claude is doing while there is nothing to read yet.
+enum Status {
+    case thinking, searching, drawing, stopped
+
+    var title: String {
+        switch self {
+        case .thinking: "Thinking…"
+        case .searching: "Searching the web…"
+        case .drawing: "Drawing…"
+        case .stopped: "Stopped"
+        }
+    }
+
+    /// The pictures of a small loop: dots that fill up, or the Earth turning.
+    fileprivate var symbols: [NSImage?] {
+        switch self {
+        case .thinking, .drawing:
+            [0.3, 0.6, 1].map { NSImage(systemSymbolName: "ellipsis", variableValue: $0, accessibilityDescription: nil) }
+        case .searching:
+            ["americas", "asia.australia", "central.south.asia", "europe.africa"].map {
+                NSImage(systemSymbolName: "globe.\($0).fill", accessibilityDescription: nil)
+            }
+        case .stopped: []
+        }
+    }
+}
+
+struct StatusView: View {
+    let status: Status
+    let textSize: Double
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if status != .stopped {
+                StatusSymbol(status: status, size: textSize)
+                    .frame(width: textSize + 3, height: textSize + 3)
+                    .transition(.appearing)
+            }
+            Text(status.title)
+                .font(.system(size: textSize))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .contentTransition(.opacity)
+                .animation(Motion.fading, value: status)
+        }
+    }
+}
+
+/// Core Animation plays the loop outside the app. SwiftUI's symbol effects take about 7% of a processor core,
+/// also while the box is hidden.
+private struct StatusSymbol: NSViewRepresentable {
+    let status: Status
+    let size: Double
+
+    func makeNSView(context: Context) -> SymbolView { SymbolView() }
+
+    func updateNSView(_ view: SymbolView, context: Context) { view.show(status, size: size) }
+}
+
+final class SymbolView: NSView {
+    private var status: Status?
+    private var size = 0.0
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.contentsGravity = .center
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ status: Status, size: Double) {
+        guard status != self.status || size != self.size else { return }
+        if self.status != nil {
+            let change = CATransition()
+            change.duration = Motion.fade
+            layer?.add(change, forKey: "change")
+        }
+        self.status = status
+        self.size = size
+        play()
+    }
+
+    // The pictures are drawn in the text colour, which differs between light and dark.
+    override func viewDidChangeEffectiveAppearance() { play() }
+    override func viewDidChangeBackingProperties() { play() }
+
+    func play(reduceMotion: Bool = Motion.isReduced) {
+        guard let status, let layer else { return }
+        let scale = window?.backingScaleFactor ?? 2
+        var pictures: [Any] = []
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            // The pictures are drawn later, when the current appearance can be another one.
+            let color = NSColor(cgColor: NSColor.textColor.cgColor) ?? .textColor
+            let look = NSImage.SymbolConfiguration(pointSize: size, weight: .medium)
+                .applying(.init(paletteColors: [color]))
+            pictures = status.symbols.compactMap {
+                $0?.withSymbolConfiguration(look)?.layerContents(forContentsScale: scale)
+            }
+        }
+        layer.contentsScale = scale
+        layer.contents = pictures.last
+        layer.removeAnimation(forKey: "loop")
+        guard !reduceMotion else { return }
+
+        // Each picture stays for a moment and then fades into the next one.
+        let loop = CAKeyframeAnimation(keyPath: "contents")
+        loop.values = pictures.flatMap { [$0, $0] } + pictures.prefix(1)
+        loop.keyTimes = (0...pictures.count * 2).map { NSNumber(value: Double($0) / Double(pictures.count * 2)) }
+        loop.duration = Motion.statusStep * Double(pictures.count)
+        loop.repeatCount = .infinity
+        layer.add(loop, forKey: "loop")
+    }
+}

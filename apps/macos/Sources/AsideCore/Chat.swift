@@ -296,10 +296,11 @@ public final class Chat: ObservableObject {
 
         switch event {
         case .textStarted:
-            isSearching = false
             if !turns[index].answer.isEmpty { turns[index].answer += "\n\n" }
         case .text(let text):
             turns[index].answer += text
+            // Not at textStarted, because there is nothing to read until the first words arrive.
+            isSearching = false
         case .searching:
             isSearching = true
         case .loggedOut:

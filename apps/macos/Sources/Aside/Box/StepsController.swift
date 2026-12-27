@@ -40,7 +40,7 @@ final class StepsPanel: BoxPanel {
     func open(at topLeft: NSPoint) {
         // Aside is never the active app, so its tooltips would stay hidden.
         allowsToolTipsWhenApplicationIsInactive = true
-        setFrameTopLeftPoint(topLeft)
+        box.origin = NSPoint(x: topLeft.x, y: topLeft.y - box.height)
         isOpening = true
         makeKeyAndOrderFront(nil)
         isOpening = false
@@ -54,9 +54,9 @@ final class StepsPanel: BoxPanel {
 
     /// Keeps the top edge still, unless the panel would run off the bottom of the screen.
     func resize(to height: CGFloat) {
-        guard height > 0, height != frame.height else { return }
+        guard height > 0, height != box.height else { return }
         let lowest = screen?.visibleFrame.minY ?? -.infinity
-        setFrame(NSRect(x: frame.minX, y: max(frame.maxY - height, lowest), width: frame.width, height: height), display: true)
+        box = NSRect(x: box.minX, y: max(box.maxY - height, lowest), width: box.width, height: height)
     }
 }
 

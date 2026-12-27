@@ -8,11 +8,12 @@ struct TurnView: View {
     let onFollow: ([AnswerStep]) -> Void
     /// The part of the answer typed out so far.
     let answer: String
-    let status: String?
+    let status: Status?
     let isSlow: Bool
     let textSize: Double
     let isFinished: Bool
     let isLast: Bool
+    let flight: Flight
     let copier: Copier
     let onRetry: () -> Void
 
@@ -31,9 +32,10 @@ struct TurnView: View {
             Text(turn.question)
                 .accessibilityLabel("You asked: \(turn.question)")
                 .font(.system(size: textSize))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(Color(nsColor: .labelColor).opacity(0.12), in: .rect(cornerRadius: 15))
+                .padding(.horizontal, Flight.bubblePadding.width)
+                .padding(.vertical, Flight.bubblePadding.height)
+                .background(Color(nsColor: .labelColor).opacity(0.12 * flight.progress), in: .rect(cornerRadius: 15))
+                .modifier(flight)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, 80)
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
@@ -53,8 +55,12 @@ struct TurnView: View {
             }
             if isSlow {
                 SlowView(textSize: textSize, onRetry: onRetry)
+                    .transition(.appearing)
             } else if let status {
-                Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
+                StatusView(status: status, textSize: textSize)
+                    .opacity(flight.progress)
+                    .followsFlight(flight)
+                    .transition(.makingRoom)
             }
             if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil {
                 CopyButton(id: "\(turn.id)", textSize: textSize, copier: copier) { copier.copy(answer: turn.answer, id: "\(turn.id)") }
@@ -63,9 +69,13 @@ struct TurnView: View {
                     .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
                     // After a problem, the button below the answer does the same.
                     .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
+                    .transition(.appearing)
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, showsAction: isLast, onRetry: onRetry)
+                    .opacity(flight.progress)
+                    .followsFlight(flight)
+                    .transition(.appearing)
             }
         }
         .textSelection(.enabled)

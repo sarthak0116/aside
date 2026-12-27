@@ -38,10 +38,10 @@ struct StepsTests {
 
     @Test func growsDownwards() {
         let panel = StepsPanel(content: NSView())
-        panel.setFrameTopLeftPoint(NSPoint(x: -10_000, y: 500))
+        panel.box.origin = NSPoint(x: -10_000, y: 500 - panel.box.height)
         panel.resize(to: 70)
-        #expect(panel.frame.height == 70)
-        #expect(panel.frame.maxY == 500)
+        #expect(panel.box.height == 70)
+        #expect(panel.box.maxY == 500)
     }
 
     /// The panel is off screen here, and it refuses the keyboard, so this does not disturb the user.
@@ -56,9 +56,10 @@ struct StepsTests {
         defer { panel.orderOut(nil) }
         try await Task.sleep(for: .milliseconds(50))
         // The next button is left of the close button at the right end.
+        let room = panel.box.minX - panel.frame.minX
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             panel.sendEvent(try #require(NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: BoxView.width - 51, y: 22), modifierFlags: [], timestamp: 0,
+                with: type, location: NSPoint(x: room + BoxView.width - 51, y: room + 22), modifierFlags: [], timestamp: 0,
                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )))
         }

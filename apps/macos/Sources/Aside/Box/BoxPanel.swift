@@ -6,10 +6,19 @@ class BoxPanel: NSPanel {
     var lastQuestion: () -> String? = { nil }
     let dropTarget = DropTarget()
     private let glass = NSGlassEffectView()
+    private static let overshoot: CGFloat = 1.04
+    /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
+    private static let room: CGFloat = 14
+
+    /// The part of the window that can be seen.
+    var box: NSRect {
+        get { frame.insetBy(dx: Self.room, dy: Self.room) }
+        set { setFrame(newValue.insetBy(dx: -Self.room, dy: -Self.room), display: true) }
+    }
 
     init(content: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 44),
+            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 44).insetBy(dx: -Self.room, dy: -Self.room),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -23,18 +32,21 @@ class BoxPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = true
-        animationBehavior = .utilityWindow
+        // macOS would fade the box out. `playOpening` does the opening.
+        animationBehavior = .none
 
-        glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
+        glass.cornerRadius = Self.cornerRadius(forHeight: box.height)
         glass.contentView = content
         dropTarget.layer?.cornerRadius = glass.cornerRadius
-        let layers = NSView(frame: frame)
+        let layers = NSView(frame: NSRect(origin: .zero, size: frame.size))
         for view in [glass, dropTarget] {
-            view.frame = layers.bounds
+            view.frame = layers.bounds.insetBy(dx: Self.room, dy: Self.room)
             view.autoresizingMask = [.width, .height]
             layers.addSubview(view)
         }
         contentView = layers
+        // The opening animation needs the layer before macOS would create it.
+        glass.wantsLayer = true
     }
 
     /// A pill when the box is one line, like Spotlight. Taller boxes have rounded corners.
@@ -42,8 +54,34 @@ class BoxPanel: NSPanel {
 
     override func setFrame(_ frame: NSRect, display: Bool) {
         super.setFrame(frame, display: display)
-        glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
+        glass.cornerRadius = Self.cornerRadius(forHeight: box.height)
         dropTarget.layer?.cornerRadius = glass.cornerRadius
+    }
+
+    func open() {
+        guard !isVisible else { return makeKeyAndOrderFront(nil) }
+        // Without this, the whole box can flash before its animation starts.
+        alphaValue = 0
+        makeKeyAndOrderFront(nil)
+        playOpening()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.openDelay) { self.alphaValue = 1 }
+    }
+
+    /// Pops up from the centre and goes slightly too far, like a macOS alert but faster. Only the picture moves,
+    /// so the box takes typing at once, and an interrupted animation cannot leave it at the wrong size.
+    func playOpening(reduceMotion: Bool = Motion.isReduced) {
+        guard !reduceMotion, let layer = glass.layer else { return }
+        let centre = CATransform3DMakeTranslation(layer.bounds.midX, layer.bounds.midY, 0)
+        let pop = CAKeyframeAnimation(keyPath: "transform")
+        pop.values = [0.3, Self.overshoot, 1].map { (scale: CGFloat) in
+            CATransform3DConcat(CATransform3DInvert(centre), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), centre))
+        }
+        pop.keyTimes = [0, 0.6, 1]
+        pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        pop.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + Motion.openDelay
+        pop.duration = Motion.open
+        pop.fillMode = .backwards
+        layer.add(pop, forKey: "opening")
     }
 
     // Borderless windows refuse typing unless they say otherwise.

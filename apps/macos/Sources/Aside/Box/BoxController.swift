@@ -1,5 +1,6 @@
 import AppKit
 import AsideCore
+import Combine
 import SwiftUI
 
 /// Shows, hides and sizes the box.
@@ -11,6 +12,12 @@ final class BoxController {
     private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
     private let panel: BoxPanel
     private let announcer: Announcer
+    private var heights: AnyCancellable?
+    private var glide = Glide()
+    /// Runs only while the height glides.
+    private var frames: CADisplayLink?
+    /// The input when the height last changed.
+    private var lastDraft = ""
 
     init(chat: Chat) {
         self.chat = chat
@@ -34,11 +41,16 @@ final class BoxController {
         }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         panel.lastQuestion = { [chat] in chat.turns.last?.question }
-        state.onHeightChange = { [weak self] height in
-            // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
-            DispatchQueue.main.async { self?.resize(to: height) }
-        }
         state.onFollow = { [weak self] in self?.follow($0) }
+        // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
+        heights = state.$composerHeight
+            .combineLatest(state.$conversationHeight, chat.$turns.map(\.isEmpty)) { composer, conversation, isEmpty in
+                composer + (isEmpty ? 0 : min(conversation, BoxView.maxConversationHeight))
+            }
+            .removeDuplicates()
+            // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.resize(to: $0) }
     }
 
     func apply(_ settings: AsideCore.Settings) {
@@ -88,7 +100,7 @@ final class BoxController {
     }
 
     private func follow(_ steps: [AnswerStep]) {
-        self.steps.open(steps, at: panel.frame)
+        self.steps.open(steps, at: panel.box)
         panel.orderOut(nil)
     }
 
@@ -96,7 +108,7 @@ final class BoxController {
         steps.close()
         chat.prepare()
         if !panel.isVisible { moveToActiveScreen() }
-        panel.makeKeyAndOrderFront(nil)
+        panel.open()
         state.openCount += 1
     }
 
@@ -138,21 +150,53 @@ final class BoxController {
     private func moveToActiveScreen() {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
-        panel.setFrameTopLeftPoint(NSPoint(
-            x: area.midX - panel.frame.width / 2,
-            y: area.maxY - area.height * 0.2
-        ))
+        panel.box.origin = NSPoint(
+            x: area.midX - panel.box.width / 2,
+            y: area.maxY - area.height * 0.2 - panel.box.height
+        )
+    }
+
+    private func resize(to height: CGFloat) {
+        let change = height - glide.target
+        guard height > 0, change != 0 else { return }
+        let shown = typewriter.shownCount
+        let isAnswerTyped = shown > 0 && (chat.isAnswering || shown < chat.turns.last?.answer.count ?? 0)
+        let isTyping = isAnswerTyped || (state.draft != lastDraft && !state.draft.isEmpty)
+        lastDraft = state.draft
+
+        let screen = panel.screen ?? NSScreen.main
+        let glides = panel.isVisible && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
+        glide.move(to: height, at: CACurrentMediaTime(), glides: glides)
+        if glides, frames == nil {
+            frames = screen?.displayLink(target: self, selector: #selector(showFrame))
+            // Common mode keeps the box moving while the user scrolls.
+            frames?.add(to: .main, forMode: .common)
+        }
+        if glides {
+            // The frames stop when the screen sleeps or is unplugged. The box must still reach its height.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.move + 0.05) { [weak self] in self?.showFrame() }
+        }
+        showFrame()
+    }
+
+    @objc private func showFrame() {
+        let now = CACurrentMediaTime()
+        setHeight(glide.height(at: now))
+        if !glide.isMoving(at: now) {
+            frames?.invalidate()
+            frames = nil
+        }
     }
 
     /// Keeps the top edge still, so the box grows downwards, unless that would run off the screen.
-    private func resize(to height: CGFloat) {
-        var frame = panel.frame
-        guard height > 0, height != frame.height else { return }
+    private func setHeight(_ height: CGFloat) {
+        var frame = panel.box
+        guard height != frame.height else { return }
         frame.origin.y = frame.maxY - height
         frame.size.height = height
         if let area = panel.screen?.visibleFrame, frame.minY < area.minY, height <= area.height {
             frame.origin.y = area.minY
         }
-        panel.setFrame(frame, display: true)
+        panel.box = frame
     }
 }

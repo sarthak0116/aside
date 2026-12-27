@@ -1,0 +1,129 @@
+import AppKit
+import AsideCore
+import Testing
+@testable import Aside
+
+struct GlideTests {
+    @Test func movesFromTheOldHeightToTheNewOne() {
+        var glide = Glide()
+        glide.move(to: 44, at: 0, glides: false)
+        #expect(glide.height(at: 0) == 44)
+        glide.move(to: 144, at: 10, glides: true)
+        #expect(glide.height(at: 10) == 44)
+        #expect((45..<144).contains(glide.height(at: 10 + Motion.move / 2)))
+        #expect(glide.isMoving(at: 10 + Motion.move / 2))
+        #expect(glide.height(at: 11) == 144)
+        #expect(!glide.isMoving(at: 11))
+    }
+
+    @Test func showsATypedLineAtOnceDuringAGlide() {
+        var glide = Glide()
+        glide.move(to: 100, at: 0, glides: true)
+        let time = Motion.move / 2, before = glide.height(at: time)
+        glide.move(to: 119, at: time, glides: false)
+        #expect(glide.height(at: time) == before + 19)
+        #expect(glide.height(at: Motion.move) == 119)
+    }
+
+    @Test func turnsAroundWithoutAJump() {
+        var glide = Glide()
+        glide.move(to: 300, at: 0, glides: true)
+        let time = Motion.move / 3, before = glide.height(at: time)
+        glide.move(to: 44, at: time, glides: true)
+        #expect(glide.height(at: time) == before)
+        #expect(glide.height(at: time + Motion.move) == 44)
+    }
+}
+
+@MainActor
+struct OpeningTests {
+    /// Stays off screen and cannot take the user's typing.
+    private final class TestPanel: BoxPanel {
+        override var canBecomeKey: Bool { false }
+    }
+
+    private func makePanel() -> TestPanel {
+        let panel = TestPanel(content: NSView())
+        panel.setFrameTopLeftPoint(NSPoint(x: -9000, y: -9000))
+        return panel
+    }
+
+    @Test func fastPressesLeaveTheBoxFullyOpenOrClosed() async throws {
+        let panel = makePanel()
+        for press in 1...21 {
+            if panel.isVisible { panel.orderOut(nil) } else { panel.open() }
+            #expect(panel.isVisible == !press.isMultiple(of: 2))
+        }
+        for _ in 0..<500 where panel.alphaValue < 1 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(panel.alphaValue == 1)
+        // An animation only changes the picture for a while. These are what stays.
+        let layer = try #require(panel.contentView?.subviews.first?.layer)
+        #expect(layer.opacity == 1)
+        #expect(CATransform3DIsIdentity(layer.transform))
+        panel.orderOut(nil)
+    }
+
+    @Test func doesNotReplayWhenAlreadyOpen() throws {
+        let panel = makePanel()
+        panel.open()
+        let layer = try #require(panel.contentView?.subviews.first?.layer)
+        layer.removeAnimation(forKey: "opening")
+        panel.open()
+        #expect(layer.animation(forKey: "opening") == nil)
+        panel.orderOut(nil)
+    }
+
+    @Test func popsAboveFullSizeWithoutBeingCutOff() throws {
+        let panel = makePanel()
+        panel.box.size.height = 400
+        panel.playOpening(reduceMotion: false)
+        let glass = try #require(panel.contentView?.subviews.first), layer = try #require(glass.layer)
+        let pop = try #require(layer.animation(forKey: "opening") as? CAKeyframeAnimation)
+        let scales = try #require(pop.values as? [CATransform3D]).map(\.m11)
+        let largest = try #require(scales.max())
+        #expect(largest > 1 && scales.last == 1)
+        #expect(glass.frame.width * largest <= panel.frame.width)
+        #expect(glass.frame.height * largest <= panel.frame.height)
+    }
+
+    @Test func opensAtOnceWithReduceMotion() {
+        let panel = makePanel()
+        panel.playOpening(reduceMotion: true)
+        #expect(panel.contentView?.subviews.first?.layer?.animation(forKey: "opening") == nil)
+    }
+}
+
+@MainActor
+struct SendingTests {
+    @Test(arguments: [false, true]) func clearsTheInputAtOnce(reduceMotion: Bool) {
+        let chat = Chat(findClaude: { nil }), state = BoxState()
+        state.draft = "hello"
+        state.submit(to: chat, reduceMotion: reduceMotion)
+        #expect(state.draft.isEmpty)
+        #expect(chat.turns.map(\.question) == ["hello"])
+        // At 0 the question starts at the input. At 1 it is already in the chat.
+        #expect(state.flight.progress == (reduceMotion ? 1 : 0))
+        state.startFlight()
+        #expect(state.flight.progress == 1)
+    }
+
+    @Test func nothingFliesWithoutAQuestion() {
+        let state = BoxState()
+        state.draft = " "
+        state.submit(to: Chat(findClaude: { nil }), reduceMotion: false)
+        #expect(state.flight.progress == 1)
+    }
+}
+
+@MainActor
+struct SymbolTests {
+    @Test func standsStillWithReduceMotion() {
+        let symbol = SymbolView()
+        symbol.show(.searching, size: 13)
+        symbol.play(reduceMotion: false)
+        #expect(symbol.layer?.animation(forKey: "loop") != nil)
+        symbol.play(reduceMotion: true)
+        #expect(symbol.layer?.animation(forKey: "loop") == nil)
+        #expect(symbol.layer?.contents != nil)
+    }
+}
