@@ -78,8 +78,10 @@ struct BoxView: View {
                         turn: turn,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
+                        isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         isFinished: turn.id != chat.turns.last?.id || !chat.isAnswering,
+                        isLast: turn.id == chat.turns.last?.id,
                         copier: state.copier,
                         onRetry: chat.retry
                     )

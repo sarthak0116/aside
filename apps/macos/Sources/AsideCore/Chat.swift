@@ -27,7 +27,11 @@ public struct Turn: Identifiable, Equatable {
 /// The chat shown in the box. Use it from the main thread.
 public final class Chat: ObservableObject {
     @Published public private(set) var turns: [Turn] = []
-    @Published public private(set) var isAnswering = false
+    @Published public private(set) var isAnswering = false {
+        didSet { restartWait() }
+    }
+    /// True when `claude` has been silent for a while, so it may be stuck.
+    @Published public private(set) var isSlow = false
     @Published public private(set) var isSearching = false
     /// The chat that New Chat cleared. Kept only in memory, and only until the next question.
     @Published public private(set) var lastChat: [Turn] = []
@@ -35,6 +39,7 @@ public final class Chat: ObservableObject {
         didSet { process?.setModel(model) }
     }
 
+    private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
     /// Not private, so a test can move it to another day.
@@ -43,9 +48,15 @@ public final class Chat: ObservableObject {
     private var needsReminder = false
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
+    private var wait: DispatchWorkItem?
 
-    public init(model: ClaudeModel = .sonnet, findClaude: @escaping () -> URL? = { ClaudeLocator.find() }) {
+    public init(
+        model: ClaudeModel = .sonnet,
+        slowDelay: TimeInterval = 20,
+        findClaude: @escaping () -> URL? = { ClaudeLocator.find() }
+    ) {
         self.model = model
+        self.slowDelay = slowDelay
         self.findClaude = findClaude
     }
 
@@ -79,10 +90,11 @@ public final class Chat: ObservableObject {
         needsReminder = false
     }
 
-    /// Asks the last question again after a problem.
+    /// Asks the last question again after a problem, or when `claude` is slow.
     public func retry() {
-        guard !isAnswering, let last = turns.last, last.problem != nil else { return }
-        let needsRestart = last.problem == .loggedOut
+        guard let last = turns.last, isSlow || (!isAnswering && last.problem != nil) else { return }
+        // A silent process may be stuck, so it would not answer the second time either.
+        let needsRestart = isSlow || last.problem == .loggedOut
         turns.removeLast()
         if needsRestart { quit() }
         send(last.question)
@@ -130,6 +142,16 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
+    /// Any output shows that `claude` still works, so the wait starts again from there.
+    private func restartWait() {
+        wait?.cancel()
+        if isSlow { isSlow = false }
+        guard isAnswering else { return }
+        let work = DispatchWorkItem { [weak self] in self?.isSlow = true }
+        wait = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + slowDelay, execute: work)
+    }
+
     private func start() {
         guard let executable = findClaude() else { return }
         needsReminder = !turns.isEmpty
@@ -137,6 +159,10 @@ public final class Chat: ObservableObject {
         process = try? ClaudeProcess(
             executable: executable,
             model: model,
+            onOutput: { [weak self] in
+                guard let self, $0 === process else { return }
+                restartWait()
+            },
             onEvent: { [weak self] in self?.handle($1, from: $0) },
             onExit: { [weak self] in self?.handleExit(of: $0) }
         )
