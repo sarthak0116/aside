@@ -10,6 +10,7 @@ final class BoxState: ObservableObject {
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
     @Published var composerHeight: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
+    @Published var width: CGFloat = AsideCore.Settings().width
     /// The height the user gave the box, or 0 if it fits the chat.
     @Published var height: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
     let reader = ReadingPosition()
@@ -128,7 +129,8 @@ struct BoxView: View {
             }
         }
         .onChange(of: state.openCount) { isInputFocused = true }
-        .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
+        .onChange(of: chat.turns.last) { typewriter.update(with: $1, isAnswering: chat.isAnswering) }
+        .onChange(of: chat.isAnswering) { typewriter.update(with: chat.turns.last, isAnswering: $1) }
         .onChange(of: chat.turns.last?.id) {
             reader.startTurn()
             state.startFlight()
@@ -159,6 +161,8 @@ struct BoxView: View {
                         status: status(of: turn),
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
+                        // Leaves room for the margins and for a list that is indented.
+                        formulaWidth: state.width - 120,
                         isFinished: turn.id != chat.turns.last?.id || !(chat.isAnswering || isTyping),
                         isLast: turn.id == chat.turns.last?.id,
                         flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),
@@ -221,7 +225,8 @@ struct BoxView: View {
         if turn.wasStopped { return .stopped }
         guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
         if chat.isSearching { return .searching }
-        return turn.answer.isEmpty ? .thinking : nil
+        // An answer can start with a formula, which is not shown before all of it is there.
+        return turn.answer.isEmpty || typewriter.shownCount == 0 ? .thinking : nil
     }
 
     private var composer: some View {

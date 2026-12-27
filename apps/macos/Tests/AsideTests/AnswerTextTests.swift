@@ -92,8 +92,8 @@ private struct Conversation: View {
     @ObservedObject var ticker: Ticker
 
     var body: some View {
-        AnswerText(text: "finished", textSize: 13, formatter: Self.makeFormatter())
-        AnswerText(text: "typed \(ticker.count)", textSize: 13, formatter: Self.makeFormatter())
+        AnswerText(text: "finished", textSize: 13, formulaWidth: 400, formatter: Self.makeFormatter())
+        AnswerText(text: "typed \(ticker.count)", textSize: 13, formulaWidth: 400, formatter: Self.makeFormatter())
     }
 
     private static func makeFormatter() -> AnswerFormatter {

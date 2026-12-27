@@ -45,4 +45,26 @@ struct TypewriterTests {
         #expect(skip(1, in: "```sh\nls -la\n```") == 3)
         #expect(skip(1, in: "`ls`") == 1)
     }
+
+    @Test func showsFormulasWhole() {
+        #expect([0, 2, 3, 5, 6, 7].map { Typewriter.skipFormula([2..<6], shown: $0) } == [0, 2, 6, 6, 6, 7])
+    }
+
+    @Test func waitsForTheRestOfAFormula() {
+        let typewriter = Typewriter()
+        typewriter.isEnabled = false
+        var turn = Turn(question: "hello")
+        typewriter.update(with: turn, isAnswering: true)
+        func show(_ answer: String, isAnswering: Bool = true) -> String {
+            turn.answer = answer
+            typewriter.update(with: turn, isAnswering: isAnswering)
+            return typewriter.visibleAnswer(of: turn)
+        }
+        #expect(show(#"So \"#) == "So ")
+        #expect(show(#"So \(\frac{1}{"#) == "So ")
+        #expect(show(#"So \(\frac{1}{2}\) is"#) == #"So \(\frac{1}{2}\) is"#)
+        #expect(show(#"So \(\frac{1}{2}\) is \(x"#) == #"So \(\frac{1}{2}\) is "#)
+        // The rest never comes, so what there is must show.
+        #expect(show(#"So \(\frac{1}{2}\) is \(x"#, isAnswering: false) == #"So \(\frac{1}{2}\) is \(x"#)
+    }
 }

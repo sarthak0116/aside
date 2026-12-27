@@ -56,7 +56,7 @@ struct StepsView: View {
         Text("\(steps.index + 1) of \(steps.steps.count)")
             .font(.system(size: box.textSize - 2, weight: .medium).monospacedDigit())
             .fixedSize()
-        Text(Self.format(step.text))
+        Text(Self.format(step.text), textSize: box.textSize, maximumWidth: box.width - 320)
             .font(.system(size: box.textSize))
             .lineLimit(3)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -91,6 +91,7 @@ final class BoxController {
     private func fit(in area: NSRect) {
         state.height = min(height, area.height - 2 * Self.gap)
         let new = min(width, area.width - 2 * Self.gap)
+        state.width = new
         guard new != panel.box.width else { return }
         panel.box = panel.box.insetBy(dx: (panel.box.width - new) / 2, dy: 0)
     }
@@ -104,6 +105,7 @@ final class BoxController {
                 screen: (area.minX, area.maxX), limits: (widths.lowerBound, min(widths.upperBound, area.width - 2 * Self.gap))
             )
             width = new
+            state.width = new
             var box = panel.box
             box.origin.x = start.minX - (width - start.width) * leftShare
             box.size.width = width

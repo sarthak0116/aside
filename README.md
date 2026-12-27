@@ -8,6 +8,8 @@ A small floating box for macOS. Press a shortcut, ask Claude a question, and rea
 
 Aside runs the `claude` command-line tool in the background and shows the answer as it is written. It uses your existing Claude login, so it needs no API key. Questions count towards your normal Claude usage limits.
 
+Formulas show as real math. Copy gives their LaTeX source.
+
 ## Requirements
 
 - macOS 26 or later
