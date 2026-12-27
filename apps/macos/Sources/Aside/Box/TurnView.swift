@@ -35,6 +35,7 @@ struct TurnView: View {
                 .padding(.horizontal, Flight.bubblePadding.width)
                 .padding(.vertical, Flight.bubblePadding.height)
                 .background(Color(nsColor: .labelColor).opacity(0.12 * flight.progress), in: .rect(cornerRadius: 15))
+                .modifier(FlightGlass(animatableData: flight.progress))
                 .modifier(flight)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, 80)
@@ -65,12 +66,15 @@ struct TurnView: View {
                     .transition(.makingRoom)
             }
             if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil {
-                CopyButton(id: "\(turn.id)", textSize: textSize, copier: copier) { copier.copy(answer: turn.answer, id: "\(turn.id)") }
+                CopyButton(label: "Copy Answer", keys: "⇧⌘C", id: "\(turn.id)", textSize: textSize, copier: copier) {
+                    copier.copy(answer: turn.answer, id: "\(turn.id)")
+                }
                     .padding(.vertical, -6)
-                    .help("Copy the answer (Cmd+Shift+C)")
                     .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
                     // After a problem, the button below the answer does the same.
                     .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
+                    // Lines the first symbol up with the text.
+                    .padding(.leading, -6)
                     .transition(.appearing)
             }
             if let problem = turn.problem {
@@ -119,8 +123,9 @@ private struct CodeView: View {
             HStack {
                 Text(language)
                 Spacer()
-                CopyButton(id: id, textSize: textSize, copier: copier) { copier.copy(code, id: id) }
+                CopyButton(label: "Copy Code", id: id, textSize: textSize, copier: copier) { copier.copy(code, id: id) }
                     .padding(.vertical, -5)
+                    .padding(.trailing, -6)
             }
             .font(.system(size: textSize - 2, weight: .medium))
             ScrollView(.horizontal) {

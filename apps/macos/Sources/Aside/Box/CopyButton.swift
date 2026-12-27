@@ -43,21 +43,19 @@ final class Copier: ObservableObject {
 }
 
 struct CopyButton: View {
-    var title = "Copy"
+    var symbol = "square.on.square"
+    let label: String
+    var keys = ""
     let id: String
     let textSize: Double
     @ObservedObject var copier: Copier
     let copy: () -> Void
 
     var body: some View {
-        Button(action: copy) {
-            Text(copier.copiedID == id ? "Copied" : title)
-                .font(.system(size: textSize - 2))
-                .contentTransition(.opacity)
-                .animation(Motion.fading, value: copier.copiedID == id)
-                .frame(minHeight: 24)
-                .contentShape(.rect)
-        }
-        .buttonStyle(HoverStyle(outset: 7))
+        let isCopied = copier.copiedID == id
+        IconButton(
+            symbol: isCopied ? "checkmark" : symbol, label: isCopied ? "Copied" : label, keys: isCopied ? "" : keys,
+            size: textSize - 2, action: copy
+        )
     }
 }

@@ -12,6 +12,7 @@ final class BoxState: ObservableObject {
     @Published var composerHeight: CGFloat = 0
     let reader = ReadingPosition()
     let copier = Copier()
+    let tips = Tips()
     var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
@@ -115,6 +116,7 @@ struct BoxView: View {
             state.startFlight()
         }
         .coordinateSpace(.named(Self.space))
+        .environment(\.tips, state.tips)
         .environment(\.openURL, OpenURLAction { url in
             // Answers can contain any link. Only open web pages.
             ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
@@ -185,8 +187,8 @@ struct BoxView: View {
                 .font(.system(size: 11, weight: .medium))
                 .padding(.horizontal, 10)
                 .frame(height: 24)
-                .background(Color(nsColor: .windowBackgroundColor), in: .capsule)
-                .overlay(Capsule().strokeBorder(Color(nsColor: .separatorColor)))
+                .background(Color(nsColor: .windowBackgroundColor).opacity(0.7), in: .capsule)
+                .glassEffect(.regular, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(HoverStyle())
@@ -205,7 +207,7 @@ struct BoxView: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
-            addButton
+            IconButton(symbol: "plus", label: "Add Files", keys: "⌘O", size: 13, lightsUp: false, action: state.onAddFiles)
             TextField(
                 "Question",
                 text: $state.draft,
@@ -228,9 +230,9 @@ struct BoxView: View {
                 // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
                 .padding(.vertical, 2)
             if !chat.turns.isEmpty {
-                iconButton("square.and.pencil", "New Chat", help: "New Chat (Cmd+N)", action: onNewChat)
+                IconButton(symbol: "square.and.pencil", label: "New Chat", keys: "⌘N", lightsUp: false, action: onNewChat)
             } else if !chat.lastChat.isEmpty {
-                iconButton("arrow.uturn.backward", "Bring Back Last Chat", help: "Bring Back Last Chat (Cmd+Shift+T)") {
+                IconButton(symbol: "arrow.uturn.backward", label: "Bring Back Last Chat", keys: "⇧⌘T", lightsUp: false) {
                     chat.bringBackLastChat()
                     state.openCount += 1
                 }
@@ -239,6 +241,7 @@ struct BoxView: View {
             sendButton
         }
         .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
+        .background { GlassHighlight(tips: state.tips) }
     }
 
     static func hint(for attachments: [Attachment]) -> String? {
@@ -246,54 +249,25 @@ struct BoxView: View {
         return "Ask about \(attachments.count == 1 ? first.shortName : "\(attachments.count) files")…"
     }
 
-    private var addButton: some View {
-        Button(action: state.onAddFiles) {
-            Image(systemName: "plus")
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 24, height: 24)
-                .contentShape(.rect)
-        }
-        .buttonStyle(HoverStyle())
-        .help("Add Files (Cmd+O)")
-        .accessibilityLabel("Add Files")
-    }
-
-    private func iconButton(
-        _ symbol: String, _ label: String, help: String, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
-                .frame(width: 24, height: 24)
-                .contentShape(.rect)
-        }
-        .buttonStyle(HoverStyle())
-        .help(help)
-        .accessibilityLabel(label)
-    }
-
     private var modelPicker: some View {
         Menu {
             Picker("Model", selection: $chat.model) {
-                ForEach(ClaudeModel.allCases) { Text($0.name).tag($0) }
+                ForEach(ClaudeModel.allCases) { Label("\($0.name), \($0.purpose)", systemImage: $0.symbol).tag($0) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            HStack(spacing: 5) {
-                Text(chat.model.name)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
-            }
-            .font(.system(size: 11, weight: .medium))
-            .padding(.horizontal, 9)
-            .frame(height: 24)
-            .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
-            .contentShape(.capsule)
+            Image(systemName: chat.model.symbol)
+                .font(.system(size: 13, weight: .medium))
+                .contentTransition(.symbolEffect(.replace, options: .speed(2)))
+                .frame(width: 24, height: 24)
+                .contentShape(.rect)
         }
         .menuStyle(.button)
-        .buttonStyle(HoverStyle())
+        .buttonStyle(HoverStyle(lightsUp: false))
         .menuIndicator(.hidden)
         .fixedSize()
+        .tip("Model: \(chat.model.name)")
         .accessibilityLabel("Model: \(chat.model.name)")
     }
 
@@ -308,15 +282,33 @@ struct BoxView: View {
                 .foregroundStyle(Color(nsColor: isActive ? .windowBackgroundColor : .secondaryLabelColor))
                 .frame(width: 26, height: 26)
                 .background(Color(nsColor: .labelColor).opacity(isActive ? 1 : 0.08), in: .circle)
-                .contentTransition(.opacity)
+                .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                 .animation(Motion.fading, value: [isActive, chat.isAnswering])
                 // Only the look fades. The button stays in line with the rest of the row.
                 .geometryGroup()
                 .contentShape(.circle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle(lightsUp: false))
         .disabled(!isActive)
-        .help(chat.isAnswering ? "Stop (Cmd+.)" : "Send (Return)")
+        .tip(chat.isAnswering ? "Stop" : "Send", keys: chat.isAnswering ? "⌘." : "↩")
         .accessibilityLabel(chat.isAnswering ? "Stop" : "Send")
+    }
+}
+
+extension ClaudeModel {
+    var symbol: String {
+        switch self {
+        case .haiku: "bolt"
+        case .sonnet: "sparkles"
+        case .opus: "brain"
+        }
+    }
+
+    var purpose: String {
+        switch self {
+        case .haiku: "fastest"
+        case .sonnet: "for most questions"
+        case .opus: "for hard questions"
+        }
     }
 }
