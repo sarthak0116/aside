@@ -10,7 +10,7 @@ final class BoxController {
     private let state = BoxState()
     private let typewriter = Typewriter()
     private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
-    private let panel: BoxPanel
+    let panel: BoxPanel
     private let announcer: Announcer
     private var heights: AnyCancellable?
     private var edits: AnyCancellable?
@@ -19,6 +19,13 @@ final class BoxController {
     private var frames: CADisplayLink?
     /// The input when the height last changed.
     private var lastDraft = ""
+    /// Gets the new width of the box and the new height when the user has resized the box.
+    var onResize: (_ width: Double, _ height: Double) -> Void = { _, _ in }
+    /// The size the user chose. The box is smaller on a screen that is too small for it.
+    private var width = AsideCore.Settings().width
+    private var height = AsideCore.Settings().height
+    /// The box when the user started to resize it.
+    private var resizeStart: NSRect?
 
     init(chat: Chat) {
         self.chat = chat
@@ -50,19 +57,102 @@ final class BoxController {
         state.onFollow = { [weak self] in self?.follow($0) }
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
         heights = state.$composerHeight
-            .combineLatest(state.$conversationHeight, chat.$turns.map(\.isEmpty)) { composer, conversation, isEmpty in
-                composer + (isEmpty ? 0 : min(conversation, BoxView.maxConversationHeight))
+            .combineLatest(
+                state.$conversationHeight, state.$height, chat.$turns.map(\.isEmpty)
+            ) { composer, conversation, height, isEmpty in
+                Self.boxHeight(chosen: height, composer: composer, conversation: isEmpty ? 0 : conversation)
             }
             .removeDuplicates()
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.resize(to: $0) }
+        for edge in panel.addEdges() {
+            edge.onStart = { [weak self] in self?.resizeStart = self?.panel.box }
+            edge.onDrag = { [weak self, unowned edge] in self?.resize(with: edge, by: $0, movesBoth: $1) }
+            edge.onEnd = { [weak self] in self?.endResizing() }
+        }
     }
+
+    /// Every window that can show a part of the chat.
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel] }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
         state.textSize = settings.textSize
         state.glassTint = settings.glassTint
+        // Never set back, because macOS 27 then ignores the next `.none`, and the box would be in screenshots although the
+        // setting is on. Turning it off works from the next launch.
+        if settings.hideInScreenshots { windows.forEach { $0.sharingType = .none } }
+        (width, height) = (settings.width, settings.height)
+        if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }
+    }
+
+    /// Gives the box the size the user chose, or what fits on the screen. Its middle stays where it is.
+    private func fit(in area: NSRect) {
+        state.height = min(height, area.height - 2 * Self.gap)
+        let new = min(width, area.width - 2 * Self.gap)
+        guard new != panel.box.width else { return }
+        panel.box = panel.box.insetBy(dx: (panel.box.width - new) / 2, dy: 0)
+    }
+
+    private func resize(with edge: ResizeEdge, by growth: CGSize, movesBoth: Bool) {
+        guard let start = resizeStart, let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        if edge.changesWidth {
+            let widths = AsideCore.Settings.widths
+            let (new, leftShare) = Self.stretch(
+                (start.minX, start.maxX), by: growth.width, movesLower: edge.touches(.left), movesBoth: movesBoth,
+                screen: (area.minX, area.maxX), limits: (widths.lowerBound, min(widths.upperBound, area.width - 2 * Self.gap))
+            )
+            width = new
+            var box = panel.box
+            box.origin.x = start.minX - (width - start.width) * leftShare
+            box.size.width = width
+            panel.box = box
+        }
+        if edge.changesHeight {
+            let heights = AsideCore.Settings.heights
+            // An empty box can go down to its one line.
+            let lowest = chat.turns.isEmpty ? state.composerHeight : heights.lowerBound
+            let (new, bottomShare) = Self.stretch(
+                (start.minY, start.maxY), by: growth.height, movesLower: edge.touches(.bottom), movesBoth: movesBoth,
+                screen: (area.minY, area.maxY), limits: (lowest, min(heights.upperBound, area.height - 2 * Self.gap))
+            )
+            height = new
+            panel.stretch = (start, bottomShare)
+            state.height = height
+        }
+    }
+
+    /// The new length of one side of the box, and how much of the change happens at its lower end, from 0 to 1.
+    /// The dragged end follows the mouse. The other end stays still or moves as far, but not off the screen.
+    static func stretch(
+        _ side: (lower: CGFloat, upper: CGFloat), by growth: CGFloat, movesLower: Bool, movesBoth: Bool,
+        screen: (lower: CGFloat, upper: CGFloat), limits: (lower: CGFloat, upper: CGFloat)
+    ) -> (length: CGFloat, lowerShare: CGFloat) {
+        let growth = growth.rounded()
+        let room = max(0, movesLower ? screen.upper - side.upper : side.lower - screen.lower)
+        let other = movesBoth ? min(growth, room) : 0
+        let length = min(max(side.upper - side.lower + growth + other, limits.lower), limits.upper).rounded()
+        guard growth + other != 0 else { return (length, 0) }
+        return (length, (movesLower ? growth : other) / (growth + other))
+    }
+
+    /// The box has the height the user chose, or fits its chat. It never cuts off the input.
+    static func boxHeight(chosen: CGFloat, composer: CGFloat, conversation: CGFloat) -> CGFloat {
+        guard chosen > 0 else { return composer + min(conversation, BoxView.maxConversationHeight) }
+        return max(chosen, composer + min(conversation, BoxView.minConversationHeight))
+    }
+
+    private func endResizing() {
+        // The last height is set on the next turn of the main queue.
+        DispatchQueue.main.async { [self] in
+            resizeStart = nil
+            panel.stretch = nil
+            // An empty box that was dragged down to about one line fits its chat again.
+            if height < AsideCore.Settings.heights.lowerBound { height = 0 }
+            state.height = height
+            onResize(width, height)
+        }
     }
 
     /// Shows the box once after installing, because a menu bar icon alone is easy to miss.
@@ -170,6 +260,7 @@ final class BoxController {
     private func moveToActiveScreen() {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
+        fit(in: area)
         panel.box.origin = NSPoint(
             x: area.midX - panel.box.width / 2,
             y: area.minY + Self.gap
@@ -185,7 +276,7 @@ final class BoxController {
         lastDraft = state.draft
 
         let screen = panel.screen ?? NSScreen.main
-        let glides = panel.isVisible && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
+        let glides = panel.isVisible && resizeStart == nil && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
         glide.move(to: height, at: CACurrentMediaTime(), glides: glides)
         if glides, frames == nil {
             frames = screen?.displayLink(target: self, selector: #selector(showFrame))

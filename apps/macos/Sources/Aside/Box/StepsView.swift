@@ -38,7 +38,7 @@ struct StepsView: View {
             if steps.steps.indices.contains(steps.index) { row(for: steps.steps[steps.index]) }
         }
         .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
-        .frame(width: BoxView.width)
+        .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { steps.onHeightChange($0) }
         .frame(maxHeight: .infinity, alignment: .bottom)

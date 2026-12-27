@@ -5,7 +5,7 @@ import SwiftUI
 /// Takes the place of the box while the user follows the steps of an answer in another app.
 final class StepsController {
     private let steps = StepsState()
-    private let panel: StepsPanel
+    let panel: StepsPanel
 
     init(state: BoxState, onClose: @escaping () -> Void) {
         let view = ClickThroughView(rootView: StepsView(steps: steps, box: state, copier: state.copier, onClose: onClose))
@@ -24,7 +24,7 @@ final class StepsController {
 
     /// Opens where the box is, so the box seems to shrink.
     func open(_ steps: [AnswerStep], at box: NSRect) {
-        panel.open(at: box.origin)
+        panel.open(at: box)
         self.steps.start(steps)
     }
 
@@ -39,8 +39,8 @@ final class StepsPanel: BoxPanel {
     /// Only opening takes the keyboard, as the box had it already. This lets Esc work until the user clicks an app.
     override var canBecomeKey: Bool { isOpening }
 
-    func open(at corner: NSPoint) {
-        box.origin = corner
+    func open(at place: NSRect) {
+        box = NSRect(x: place.minX, y: place.minY, width: place.width, height: box.height)
         isOpening = true
         makeKeyAndOrderFront(nil)
         isOpening = false

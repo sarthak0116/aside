@@ -48,14 +48,17 @@ struct SettingsTests {
         func read(_ json: String) -> (settings: Settings, problems: [String]) {
             Settings.read(Data(json.utf8), current: Settings())
         }
-        let good = read(#"{"glassTint": 1, "textSize": 16, "saveChats": false}"#)
+        let good = read(#"{"glassTint": 1, "textSize": 16, "saveChats": false, "width": 700, "height": 900, "hideInScreenshots": true}"#)
         #expect(!good.settings.saveChats)
         #expect(good.settings.glassTint == 1)
         #expect(good.settings.textSize == 16)
+        #expect(good.settings.width == 700)
+        #expect(good.settings.hideInScreenshots)
+        #expect(good.settings.height == 900)
         #expect(good.problems.isEmpty)
-        let bad = read(#"{"glassTint": true, "textSize": 40}"#)
+        let bad = read(#"{"glassTint": true, "textSize": 40, "width": 10, "height": 10}"#)
         #expect(bad.settings == Settings())
-        #expect(bad.problems.count == 2)
+        #expect(bad.problems.count == 4)
     }
 
     @Test func acceptsCurlyQuotes() {

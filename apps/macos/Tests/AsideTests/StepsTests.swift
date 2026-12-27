@@ -59,7 +59,7 @@ struct StepsTests {
         let room = panel.box.minX - panel.frame.minX
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             panel.sendEvent(try #require(NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: room + BoxView.width - 51, y: room + 22), modifierFlags: [], timestamp: 0,
+                with: type, location: NSPoint(x: room + panel.box.width - 51, y: room + 22), modifierFlags: [], timestamp: 0,
                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )))
         }

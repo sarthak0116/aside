@@ -9,10 +9,16 @@ final class BoxState: ObservableObject {
     @Published var textSize = 13.0
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
-    @Published var composerHeight: CGFloat = 0
+    @Published var composerHeight: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
+    /// The height the user gave the box, or 0 if it fits the chat.
+    @Published var height: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
     let reader = ReadingPosition()
     let copier = Copier()
     let tips = Tips()
+    /// How high the chat can get before it scrolls.
+    var maxConversationHeight: CGFloat {
+        height == 0 ? BoxView.maxConversationHeight : max(height - composerHeight, BoxView.minConversationHeight)
+    }
     var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
@@ -54,8 +60,10 @@ final class BoxState: ObservableObject {
 }
 
 struct BoxView: View {
-    static let width: CGFloat = 520
+    /// In a box that fits its chat.
     static let maxConversationHeight: CGFloat = 420
+    /// What stays visible of the chat when a low box has a high input.
+    static let minConversationHeight: CGFloat = 60
     private static let conversationSpace = "conversation"
     static let space = "box"
 
@@ -108,7 +116,7 @@ struct BoxView: View {
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.composerHeight = $0 }
         }
-        .frame(width: Self.width)
+        .frame(maxWidth: .infinity)
         // The input stays on the bottom edge while the height glides, and the chat fills the rest.
         .frame(maxHeight: .infinity, alignment: .bottom)
         .onChange(of: chat.turns.isEmpty) { if $1 { state.conversationHeight = 0 } }
@@ -138,7 +146,7 @@ struct BoxView: View {
         contrast == .increased || reduceTransparency ? max(state.glassTint, 0.85) : state.glassTint
     }
 
-    private var visibleConversationHeight: CGFloat { min(state.conversationHeight, Self.maxConversationHeight) }
+    private var visibleConversationHeight: CGFloat { min(state.conversationHeight, state.maxConversationHeight) }
 
     private var conversation: some View {
         ScrollView {
