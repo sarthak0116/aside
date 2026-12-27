@@ -15,6 +15,8 @@ final class ReadingPosition: ObservableObject {
             updateMore()
         }
     }
+    /// Not `visible.height`, because SwiftUI can drop the last change when several come in one frame.
+    private var visibleHeight: CGFloat { min(contentHeight, BoxView.maxConversationHeight) }
     private var isFollowing = true
     private var isScrollPending = false
     private var isGliding = false
@@ -27,7 +29,7 @@ final class ReadingPosition: ObservableObject {
     func showMore() {
         isFollowing = false
         // Keep the last line in view, so the reader does not lose their place.
-        let next = min(visible.minY + visible.height - 32, contentHeight - visible.height)
+        let next = min(visible.minY + visibleHeight - 32, contentHeight - visibleHeight)
         withAnimation(Motion.isReduced ? nil : Motion.moving) { position.scrollTo(y: next) }
     }
 
@@ -44,7 +46,7 @@ final class ReadingPosition: ObservableObject {
     }
 
     private func scrollToTarget() {
-        guard isFollowing, !isGliding, visible.height > 0 else { return }
+        guard isFollowing, !isGliding, contentHeight > 0 else { return }
         let change = target - visible.minY
         guard abs(change) > 0.5 else { return }
         guard Motion.isLarge(change), !Motion.isReduced else { return position.scrollTo(y: target) }
@@ -59,15 +61,15 @@ final class ReadingPosition: ObservableObject {
     }
 
     private var target: CGFloat {
-        Self.target(turnTop: turnTop, contentHeight: contentHeight, visibleHeight: visible.height)
+        Self.target(turnTop: turnTop, contentHeight: contentHeight, visibleHeight: visibleHeight)
     }
 
     private func updateMore() {
         // During a layout pass the sizes do not match each other yet, which would show the button for a moment.
         guard !isScrollPending else { return }
         // While the chat scrolls to a new question, what counts is where it will stop.
-        let bottom = isFollowing ? max(visible.maxY, target + visible.height) : visible.maxY
-        let hasMore = contentHeight - bottom > 8 && visible.height > 0
+        let top = isFollowing ? max(visible.minY, target) : visible.minY
+        let hasMore = contentHeight - top - visibleHeight > 8
         if hasMore != hasMoreBelow { hasMoreBelow = hasMore }
     }
 
