@@ -10,7 +10,7 @@ final class BoxController {
     private let state = BoxState()
     private let typewriter = Typewriter()
     private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
-    private let panel: BoxPanel
+    let panel: BoxPanel
     private let announcer: Announcer
     private var heights: AnyCancellable?
     private var edits: AnyCancellable?
@@ -24,8 +24,8 @@ final class BoxController {
     /// The size the user chose. The box is smaller on a screen that is too small for it.
     private var width = AsideCore.Settings().width
     private var height = AsideCore.Settings().height
-    /// The box and its chosen height when the user started to resize it.
-    private var resizeStart: (box: NSRect, height: Double)?
+    /// The box when the user started to resize it.
+    private var resizeStart: NSRect?
 
     init(chat: Chat) {
         self.chat = chat
@@ -90,7 +90,7 @@ final class BoxController {
     }
 
     private func startResizing(with edge: ResizeEdge) {
-        resizeStart = (panel.box, height)
+        resizeStart = panel.box
         panel.keepsTop = edge.changesHeight && edge.touches(.bottom)
     }
 
@@ -98,24 +98,19 @@ final class BoxController {
         guard let start = resizeStart, let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
         if edge.changesWidth {
             let widths = AsideCore.Settings.widths
-            width = min(max(start.box.width + growth.width, widths.lowerBound), widths.upperBound, area.width - 2 * Self.gap)
+            width = min(max(start.width + growth.width, widths.lowerBound), widths.upperBound, area.width - 2 * Self.gap)
                 .rounded()
             var box = panel.box
-            box.origin.x = edge.touches(.left) ? start.box.maxX - width : start.box.minX
+            box.origin.x = edge.touches(.left) ? start.maxX - width : start.minX
             box.size.width = width
             panel.box = box
         }
         if edge.changesHeight {
-            // Making the box wider with a corner is never perfectly level, and must not change the height too.
-            if edge.changesWidth, abs(growth.height) < 10 {
-                height = start.height
-            } else {
-                let heights = AsideCore.Settings.heights
-                // An empty box can go down to its one line.
-                let lowest = chat.turns.isEmpty ? state.composerHeight : heights.lowerBound
-                height = min(max(start.box.height + growth.height, lowest), heights.upperBound, area.height - 2 * Self.gap)
-                    .rounded()
-            }
+            let heights = AsideCore.Settings.heights
+            // An empty box can go down to its one line.
+            let lowest = chat.turns.isEmpty ? state.composerHeight : heights.lowerBound
+            height = min(max(start.height + growth.height, lowest), heights.upperBound, area.height - 2 * Self.gap)
+                .rounded()
             state.height = height
         }
     }
