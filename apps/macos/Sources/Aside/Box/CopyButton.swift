@@ -52,13 +52,12 @@ struct CopyButton: View {
     var body: some View {
         Button(action: copy) {
             Text(copier.copiedID == id ? "Copied" : title)
-                .font(.system(size: textSize - 2, weight: .medium))
-                .foregroundStyle(Color(nsColor: .labelColor))
+                .font(.system(size: textSize - 2))
                 .contentTransition(.opacity)
                 .animation(Motion.fading, value: copier.copiedID == id)
                 .frame(minHeight: 24)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle(outset: 7))
     }
 }

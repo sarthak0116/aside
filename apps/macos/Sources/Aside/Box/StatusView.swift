@@ -41,7 +41,6 @@ struct StatusView: View {
             }
             Text(status.title)
                 .font(.system(size: textSize))
-                .foregroundStyle(Color(nsColor: .labelColor))
                 .contentTransition(.opacity)
                 .animation(Motion.fading, value: status)
         }

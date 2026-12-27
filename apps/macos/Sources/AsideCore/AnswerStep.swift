@@ -15,6 +15,7 @@ public struct AnswerStep: Equatable {
         for block in AnswerBlock.parse(self.markdown) {
             switch block {
             case .text(let text): texts.append(text)
+            case .list(let items): texts += items.map(\.text)
             case .code(_, let code): codes.append(code)
             // The picture stays in the chat.
             case .drawing: break

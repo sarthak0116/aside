@@ -11,18 +11,26 @@ struct CopiedAnswer {
     init(_ markdown: String) {
         var plainBlocks: [String] = []
         let rich = NSMutableAttributedString()
+        func add(_ formatted: AttributedString) {
+            plainBlocks.append(Self.plain(formatted))
+            for run in formatted.runs {
+                rich.append(NSAttributedString(
+                    string: String(formatted[run.range].characters),
+                    attributes: Self.attributes(intent: run.inlinePresentationIntent ?? [], link: run.link)
+                ))
+            }
+        }
         for block in AnswerBlock.parse(markdown) {
             if rich.length > 0 { rich.append(NSAttributedString(string: "\n\n", attributes: [.font: Self.font()])) }
             switch block {
-            case .text(let text):
-                let formatted = AnswerBlock.format(text)
-                plainBlocks.append(Self.plain(formatted))
-                for run in formatted.runs {
-                    rich.append(NSAttributedString(
-                        string: String(formatted[run.range].characters),
-                        attributes: Self.attributes(intent: run.inlinePresentationIntent ?? [], link: run.link)
-                    ))
+            case .text(let text): add(AnswerBlock.format(text))
+            case .list(let items):
+                var lines = AttributedString()
+                for (index, item) in items.enumerated() {
+                    lines += AttributedString((index > 0 ? "\n" : "") + String(repeating: " ", count: item.indent) + item.marker + " ")
+                    lines += AnswerBlock.format(item.text)
                 }
+                add(lines)
             case .code(_, let code):
                 plainBlocks.append(code)
                 rich.append(NSAttributedString(string: code, attributes: Self.attributes(intent: .code, link: nil)))

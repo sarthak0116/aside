@@ -37,7 +37,6 @@ struct StepsView: View {
         HStack(spacing: 10) {
             if steps.steps.indices.contains(steps.index) { row(for: steps.steps[steps.index]) }
         }
-        .foregroundStyle(Color(nsColor: .labelColor))
         .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
         .frame(width: BoxView.width)
         .fixedSize(horizontal: false, vertical: true)
@@ -87,7 +86,7 @@ struct StepsView: View {
                 .frame(width: 26, height: 26)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle())
         .help(label)
         .accessibilityLabel(label)
     }
@@ -99,7 +98,7 @@ struct StepsView: View {
                 .frame(minHeight: 26)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverStyle(outset: 5))
         .fixedSize()
     }
 
@@ -138,12 +137,11 @@ private struct FollowButton: View, Equatable {
         if !steps.isEmpty {
             Button { onFollow(steps) } label: {
                 Text("Follow")
-                    .font(.system(size: textSize - 2, weight: .medium))
-                    .foregroundStyle(Color(nsColor: .labelColor))
+                    .font(.system(size: textSize - 2))
                     .frame(minHeight: 24)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(HoverStyle(outset: 7))
             .padding(.vertical, -6)
             .help("Show one step at a time over your other apps")
         }

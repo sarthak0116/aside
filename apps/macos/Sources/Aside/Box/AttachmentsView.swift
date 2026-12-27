@@ -24,7 +24,6 @@ struct AttachmentsView: View {
                 }
             }
         }
-        .foregroundStyle(Color(nsColor: .labelColor))
         .frame(maxWidth: .infinity, alignment: side)
     }
 

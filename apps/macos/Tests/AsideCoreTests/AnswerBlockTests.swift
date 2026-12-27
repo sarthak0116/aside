@@ -20,12 +20,25 @@ struct AnswerBlockTests {
     }
 
     @Test func formatsLines() {
-        #expect(String(AnswerBlock.format("## Steps\n- **one**\n  * two\n3. three").characters)
-            == "Steps\n•  one\n  •  two\n3. three")
+        #expect(String(AnswerBlock.format("## Steps\n**one**").characters) == "Steps\none")
+    }
+
+    @Test func splitsLists() {
+        #expect(AnswerBlock.parse("Steps:\n\n- **one**\n  more\n\n\t* two\n10) ten\n\nDone. - not an item") == [
+            .text("Steps:"),
+            .list([
+                ListItem(indent: 0, marker: "•", text: "**one**\nmore"),
+                ListItem(indent: 4, marker: "•", text: "two"),
+                ListItem(indent: 0, marker: "10)", text: "ten"),
+            ]),
+            .text("Done. - not an item"),
+        ])
+        #expect(AnswerBlock.parse("**bold** text\n-5 degrees") == [.text("**bold** text\n-5 degrees")])
     }
 
     @Test func removesMarkdownFromPlainText() {
         #expect(AnswerBlock.plainText("**Run** [this](https://example.com):\n```sh\nls\n```") == "Run this:\nls")
+        #expect(AnswerBlock.plainText("- **one**\n1. two") == "• one\n1. two")
     }
 
     @Test func keepsBoldAndLinks() {

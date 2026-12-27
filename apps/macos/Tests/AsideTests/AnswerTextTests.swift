@@ -27,10 +27,15 @@ struct AnswerTextTests {
         var formatters: [Int: AnswerFormatter] = [:]
         for length in 0...Self.answer.count {
             for (index, block) in AnswerBlock.parse(String(Self.answer.prefix(length))).enumerated() {
-                guard case .text(let text) = block else { continue }
+                let text: String
+                switch block {
+                case .text(let content): text = content
+                case .list(let items): text = items.last!.text
+                default: continue
+                }
                 let formatter = formatters[index] ?? AnswerFormatter()
                 formatters[index] = formatter
-                #expect(formatter.format(text) == AnswerFormatter.formatLines(text))
+                #expect(formatter.format(text, textSize: 13) == AnswerFormatter.formatLines(text, textSize: 13))
             }
         }
     }
@@ -38,7 +43,17 @@ struct AnswerTextTests {
     @Test func followsTextThatIsCutOrReplaced() {
         let formatter = AnswerFormatter()
         for text in ["one\n**two**\nthree", "one\n**tw", "one", "", "**new**\ntext", "**old**\ntext"] {
-            #expect(formatter.format(text) == AnswerFormatter.formatLines(text))
+            #expect(formatter.format(text, textSize: 13) == AnswerFormatter.formatLines(text, textSize: 13))
+        }
+    }
+
+    @Test func followsTheTextSizeAndNarrowsOnlyGaps() {
+        let formatter = AnswerFormatter(), text = "one\n\ntwo\nthree"
+        for size in [13.0, 18] {
+            let formatted = formatter.format(text, textSize: size)
+            #expect(formatted == AnswerFormatter.formatLines(text, textSize: size))
+            let gaps = formatted.runs.filter { $0.font != nil }.map { String(formatted[$0.range].characters) }
+            #expect(gaps == ["\n"])
         }
     }
 
@@ -46,9 +61,9 @@ struct AnswerTextTests {
         var formatted: [String] = []
         let formatter = AnswerFormatter {
             formatted.append($0)
-            return AnswerFormatter.formatLines($0)
+            return AnswerFormatter.formatLines($0, textSize: $1)
         }
-        for text in ["one", "one\ntw", "one\ntwo", "one\ntwo\nthree"] { _ = formatter.format(text) }
+        for text in ["one", "one\ntw", "one\ntwo", "one\ntwo\nthree"] { _ = formatter.format(text, textSize: 13) }
         #expect(formatted == ["one", "one\n", "tw", "two", "two\n", "three"])
     }
 
@@ -82,9 +97,9 @@ private struct Conversation: View {
     }
 
     private static func makeFormatter() -> AnswerFormatter {
-        AnswerFormatter {
-            formatted.append($0)
-            return AttributedString($0)
+        AnswerFormatter { text, _ in
+            formatted.append(text)
+            return AttributedString(text)
         }
     }
 }

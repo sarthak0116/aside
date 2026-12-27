@@ -22,6 +22,7 @@ struct CopierTests {
 
         1. **Open** the [site](https://example.com/a) or https://example.com
         - Run `ls`
+          - deeper
 
         ```sh
         ls  # list
@@ -32,7 +33,8 @@ struct CopierTests {
         Steps
 
         1. Open the site (https://example.com/a) or https://example.com
-        •  Run ls
+        • Run ls
+          • deeper
 
         ls  # list
 

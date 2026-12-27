@@ -60,6 +60,10 @@ struct AnswerStepTests {
         #expect(steps.map(\.code) == ["1. not a step\n  indented: true", "ls\npwd", "make"])
     }
 
+    @Test func showsTheFirstPointOfAStepWithoutText() {
+        #expect(texts("1. - a\n   - b\n2. c") == ["a", "c"])
+    }
+
     @Test func ignoresNumbersInCodeOutsideAList() {
         #expect(texts("```\n1. a\n2. b\n```").isEmpty)
     }

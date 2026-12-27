@@ -29,7 +29,7 @@ struct DrawingView: View {
             } else if isDrawing {
                 StatusView(status: .drawing, textSize: textSize)
             } else {
-                Text(message).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
+                Text(message).font(.system(size: textSize))
             }
             if let svg, loader.isDone {
                 HStack(spacing: 14) {
@@ -37,12 +37,11 @@ struct DrawingView: View {
                         CopyButton(id: id, textSize: textSize, copier: copier) { copier.copy(picture, id: id) }
                         Button(action: picture.save) {
                             Text("Save…")
-                                .font(.system(size: textSize - 2, weight: .medium))
-                                .foregroundStyle(Color(nsColor: .labelColor))
+                                .font(.system(size: textSize - 2))
                                 .frame(minHeight: 24)
                                 .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(HoverStyle(outset: 7))
                     }
                     CopyButton(title: "Copy SVG", id: "\(id)-svg", textSize: textSize, copier: copier) {
                         copier.copy(svg, id: "\(id)-svg")
