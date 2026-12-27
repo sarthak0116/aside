@@ -2,7 +2,8 @@ import AppKit
 import AsideCore
 import Combine
 
-/// Tells VoiceOver users when Claude starts, is slow, finishes or fails. Without this, an answer arrives silently.
+/// Tells VoiceOver users when Claude starts, is slow, finishes or fails, and why a file was not added. Without this,
+/// an answer arrives silently.
 final class Announcer {
     private var subscription: AnyCancellable?
 
@@ -14,6 +15,7 @@ final class Announcer {
             // An answer arrives in many pieces, but each announcement is made once.
             .removeDuplicates()
             .compactMap { $0 }
+            .merge(with: chat.$refusal.compactMap { $0 })
             .sink { [weak window] text in
                 guard let window, window.isVisible else { return }
                 NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [

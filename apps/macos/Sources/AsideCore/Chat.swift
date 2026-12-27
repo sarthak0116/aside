@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import ImageIO
 
 public enum ClaudeModel: String, CaseIterable, Identifiable {
     case sonnet, opus, haiku
@@ -21,7 +20,7 @@ public struct Turn: Identifiable, Equatable {
     public let id = UUID()
     public let question: String
     public internal(set) var quote: Quote?
-    public internal(set) var image: PastedImage?
+    public internal(set) var attachments: [Attachment] = []
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
     public internal(set) var wasStopped = false
@@ -43,10 +42,13 @@ public final class Chat: ObservableObject {
     }
     /// Goes with the next question. It is never sent on its own.
     @Published public var quote: Quote?
-    /// Goes with the next question, like the quote.
-    @Published public var image: PastedImage?
-    /// Set while a pasted image is being scaled down. Its value is true if the image was attached.
-    public private(set) var loadingImage: Task<Bool, Never>?
+    /// Go with the next question, like the quote.
+    @Published public private(set) var attachments: [Attachment] = []
+    /// Why something could not be attached, until the user tries again.
+    @Published public private(set) var refusal: String?
+    /// Set while files are being read. Its value is true if all of them were attached.
+    public private(set) var loading: Task<Bool, Never>?
+    private var unread: [Attachment.Source] = []
 
     private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
@@ -78,35 +80,66 @@ public final class Chat: ObservableObject {
         if process == nil { start() }
     }
 
-    /// Scales the image down in the background, then attaches it to the next question.
-    public func attach(_ source: CGImageSource) {
-        loadingImage?.cancel()
-        loadingImage = Task { @MainActor [weak self] in
-            let image = await Task.detached { PastedImage(source) }.value
+    /// Reads files and images one by one in the background, then attaches them to the next question.
+    public func attach(_ sources: [Attachment.Source]) {
+        unread += sources
+        guard loading == nil else { return }
+        refusal = nil
+        loading = Task { @MainActor [weak self] in
+            var refusals: [String] = []
+            while let source = self?.unread.first {
+                if self?.attachments.count == Attachment.countLimit {
+                    refusals.append("Only \(Attachment.countLimit) files fit in one question.")
+                    self?.unread = []
+                    break
+                }
+                let result = await Task.detached { Result { try Attachment(source) } }.value
+                guard let self, !Task.isCancelled else { return false }
+                unread.removeFirst()
+                do { try add(result.get()) } catch { refusals.append(error.localizedDescription) }
+            }
             guard let self, !Task.isCancelled else { return false }
-            loadingImage = nil
-            if let image { self.image = image }
-            return image != nil
+            loading = nil
+            refusal = refusals.first
+            if refusals.count > 1 { refusal? += " \(refusals.count - 1) more could not be added." }
+            return refusals.isEmpty
         }
+    }
+
+    private func add(_ attachment: Attachment) throws {
+        let all = attachments + [attachment]
+        guard all.reduce(0, { $0 + $1.characterCount }) <= Attachment.characterLimit else {
+            throw Refusal("\(attachment.shortName) doesn't fit. The limit is \(Attachment.characterLimit.formatted()) characters.")
+        }
+        guard all.reduce(0, { $0 + $1.pageCount }) <= Attachment.pageLimit else {
+            throw Refusal("\(attachment.shortName) doesn't fit. The limit is \(Attachment.pageLimit) pages.")
+        }
+        attachments = all
+    }
+
+    public func remove(_ attachment: Attachment) {
+        attachments.removeAll { $0 == attachment }
+        refusal = nil
     }
 
     public func send(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering else { return }
-        let (quote, image) = (quote, image)
+        let (quote, attachments) = (quote, attachments)
         self.quote = nil
-        self.image = nil
-        ask(question, about: quote, image)
+        self.attachments = []
+        refusal = nil
+        ask(question, about: quote, attachments)
     }
 
-    private func ask(_ question: String, about quote: Quote?, _ image: PastedImage?) {
+    private func ask(_ question: String, about quote: Quote?, _ attachments: [Attachment]) {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
         lastChat = []
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
-        let turn = Turn(question: question, quote: quote, image: image)
+        let turn = Turn(question: question, quote: quote, attachments: attachments)
         turns.append(turn)
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
@@ -114,7 +147,7 @@ public final class Chat: ObservableObject {
         }
         isAnswering = true
         unfinished += 1
-        process.ask(reminder + turn.prompt, image: image)
+        process.ask(reminder + turn.prompt, with: attachments)
         needsReminder = false
     }
 
@@ -125,7 +158,7 @@ public final class Chat: ObservableObject {
         let needsRestart = isSlow || last.problem == .loggedOut
         turns.removeLast()
         if needsRestart { quit() }
-        ask(last.question, about: last.quote, last.image)
+        ask(last.question, about: last.quote, last.attachments)
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -150,9 +183,11 @@ public final class Chat: ObservableObject {
         quit()
         turns = []
         quote = nil
-        loadingImage?.cancel()
-        loadingImage = nil
-        image = nil
+        loading?.cancel()
+        loading = nil
+        unread = []
+        attachments = []
+        refusal = nil
         start()
     }
 
@@ -205,11 +240,10 @@ public final class Chat: ObservableObject {
         var parts: [String] = []
         var count = 0
         for turn in turns.reversed() where !turn.answer.isEmpty {
-            // Sending old images again would be slow, but without a note `claude` would guess what they showed.
-            let note = turn.image == nil ? "" : "(I sent this with an image that is no longer available.) "
-            let part = "User: \(note)\(turn.prompt)\n\nYou: \(turn.answer)"
+            // The text of a long file must not push out the chat itself.
+            guard let part = [turn.recap(withText: true), turn.recap(withText: false)]
+                .first(where: { count + $0.count <= limit }) else { break }
             count += part.count
-            if count > limit { break }
             parts.insert(part, at: 0)
         }
         guard !parts.isEmpty else { return "" }

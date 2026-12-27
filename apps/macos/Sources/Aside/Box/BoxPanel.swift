@@ -4,6 +4,7 @@ import AppKit
 final class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
     var lastQuestion: () -> String? = { nil }
+    let dropTarget = DropTarget()
     private let glass = NSGlassEffectView()
 
     init(content: NSView) {
@@ -26,7 +27,14 @@ final class BoxPanel: NSPanel {
 
         glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
         glass.contentView = content
-        contentView = glass
+        dropTarget.layer?.cornerRadius = glass.cornerRadius
+        let layers = NSView(frame: frame)
+        for view in [glass, dropTarget] {
+            view.frame = layers.bounds
+            view.autoresizingMask = [.width, .height]
+            layers.addSubview(view)
+        }
+        contentView = layers
     }
 
     /// A pill when the box is one line, like Spotlight. Taller boxes have rounded corners.
@@ -35,6 +43,7 @@ final class BoxPanel: NSPanel {
     override func setFrame(_ frame: NSRect, display: Bool) {
         super.setFrame(frame, display: display)
         glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
+        dropTarget.layer?.cornerRadius = glass.cornerRadius
     }
 
     // Borderless windows refuse typing unless they say otherwise.

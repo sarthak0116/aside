@@ -14,11 +14,12 @@ final class BoxState: ObservableObject {
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onHeightChange: (CGFloat) -> Void = { _ in }
+    var onAddFiles: () -> Void = {}
 
     func submit(to chat: Chat) {
         guard !chat.isAnswering else { return }
-        // An image pasted a moment ago must not miss its question, so wait for it.
-        if let loading = chat.loadingImage {
+        // A file added a moment ago must not miss its question, so wait for it.
+        if let loading = chat.loading {
             let question = draft
             Task { @MainActor in
                 if await loading.value, draft == question { submit(to: chat) }
@@ -52,8 +53,16 @@ struct BoxView: View {
                 conversation
                 Color(nsColor: .separatorColor).frame(height: 1)
             }
-            if let image = chat.image {
-                PastedImageView(image: image) { chat.image = nil }
+            if !chat.attachments.isEmpty {
+                AttachmentsView(attachments: chat.attachments, textSize: state.textSize, onRemove: chat.remove)
+                    .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
+            }
+            if let refusal = chat.refusal {
+                Text(refusal)
+                    .font(.system(size: state.textSize - 1, weight: .medium))
+                    .foregroundStyle(Color(nsColor: .labelColor))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
             }
             if let quote = chat.quote {
                 QuoteView(quote: quote, textSize: state.textSize) { chat.quote = nil }
@@ -155,10 +164,11 @@ struct BoxView: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
+            addButton
             TextField(
                 "Question",
                 text: $state.draft,
-                prompt: Text(state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
+                prompt: Text(Self.hint(for: chat.attachments) ?? state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
                 axis: .vertical
             )
@@ -177,7 +187,25 @@ struct BoxView: View {
             modelPicker
             sendButton
         }
-        .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
+        .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
+    }
+
+    static func hint(for attachments: [Attachment]) -> String? {
+        guard let first = attachments.first else { return nil }
+        return "Ask about \(attachments.count == 1 ? first.shortName : "\(attachments.count) files")…"
+    }
+
+    private var addButton: some View {
+        Button(action: state.onAddFiles) {
+            Image(systemName: "plus")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .frame(width: 24, height: 24)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Add Files (Cmd+O)")
+        .accessibilityLabel("Add Files")
     }
 
     private func iconButton(

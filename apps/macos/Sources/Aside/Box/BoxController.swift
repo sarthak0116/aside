@@ -24,6 +24,11 @@ final class BoxController {
         hostingView.sizingOptions = []
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
+        state.onAddFiles = { [weak self] in self?.chooseFiles() }
+        panel.dropTarget.onDrop = { [weak self] in
+            self?.chat.attach($0)
+            self?.show()
+        }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         panel.lastQuestion = { [chat] in chat.turns.last?.question }
         state.onHeightChange = { [weak self] height in
@@ -75,11 +80,25 @@ final class BoxController {
         show()
     }
 
-    /// Puts the clipboard's image above the input. Returns false if the clipboard should be pasted as text.
-    func pasteImage() -> Bool {
-        guard panel.isKeyWindow, let source = NSPasteboard.general.imageSource else { return false }
-        chat.attach(source)
+    /// Attaches the clipboard's files or image. Returns false if the clipboard should be pasted as text.
+    func pasteAttachments() -> Bool {
+        guard panel.isKeyWindow else { return false }
+        let sources = NSPasteboard.general.attachments
+        guard !sources.isEmpty else { return false }
+        chat.attach(sources)
         return true
+    }
+
+    func chooseFiles() {
+        // Cmd+O also works while a dialog is open.
+        guard NSApp.modalWindow == nil else { return }
+        let dialog = NSOpenPanel()
+        dialog.allowsMultipleSelection = true
+        // The box floats over normal windows, so the dialog must be higher.
+        dialog.level = .modalPanel
+        NSApp.activate()
+        if dialog.runModal() == .OK { chat.attach(dialog.urls.map { .file($0) }) }
+        show()
     }
 
     func toggle() {

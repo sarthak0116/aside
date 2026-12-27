@@ -86,11 +86,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func stopAnswer() { box.stop() }
+    @objc private func addFiles() { box.chooseFiles() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
     /// Keeps the standard name, so macOS can tell that reading the clipboard is part of a paste.
     @objc private func paste(_ sender: Any?) {
-        if box.pasteImage() { return }
+        if box.pasteAttachments() { return }
         // NSApp.sendAction could come back here when no view takes the paste, and never end.
         NSApp.keyWindow?.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: sender)
     }
@@ -153,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The capital T means Cmd+Shift+T.
         menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "T").target = self
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
+        menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
         // Cmd+= is the same key as Cmd++ without Shift.
         for key in ["+", "="] {
             menu.addItem(withTitle: "Bigger Text", action: #selector(makeTextBigger), keyEquivalent: key).target = self

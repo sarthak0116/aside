@@ -49,6 +49,10 @@ Select text in any app, then choose Services > Ask Aside from the right-click me
 
 To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
 
-To ask about an image, such as a screenshot, copy it and press Cmd+V in the box.
+## Ask about files
+
+Drag files onto the box, copy them and press Cmd+V, or choose them with the + button or Cmd+O. You can add images, PDFs and text files, up to 5 for each question. To ask about a screenshot, copy it and press Cmd+V.
+
+Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac.
 
 Aside is an unofficial project and is not affiliated with Anthropic.
