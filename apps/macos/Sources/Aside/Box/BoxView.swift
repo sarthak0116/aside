@@ -120,7 +120,8 @@ struct BoxView: View {
             }
         }
         .onChange(of: state.openCount) { isInputFocused = true }
-        .onChange(of: chat.turns.last) { typewriter.update(with: $1) }
+        .onChange(of: chat.turns.last) { typewriter.update(with: $1, isAnswering: chat.isAnswering) }
+        .onChange(of: chat.isAnswering) { typewriter.update(with: chat.turns.last, isAnswering: $1) }
         .onChange(of: chat.turns.last?.id) {
             reader.startTurn()
             state.startFlight()
@@ -213,7 +214,8 @@ struct BoxView: View {
         if turn.wasStopped { return .stopped }
         guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
         if chat.isSearching { return .searching }
-        return turn.answer.isEmpty ? .thinking : nil
+        // An answer can start with a formula, which is not shown before all of it is there.
+        return turn.answer.isEmpty || typewriter.shownCount == 0 ? .thinking : nil
     }
 
     private var composer: some View {

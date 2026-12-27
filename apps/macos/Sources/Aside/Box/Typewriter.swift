@@ -11,9 +11,13 @@ final class Typewriter: ObservableObject {
     private var answerCount = 0
     /// Checked when text arrives, because searching a long answer in every frame is slow.
     private var mayHaveDrawing = false
+    /// Formulas appear whole, because half of one is only LaTeX.
+    private var formulas: [Range<Int>] = []
+    /// Where the typing waits, for the rest of a formula.
+    private var limit = 0
     private var timer: Timer?
 
-    func update(with turn: Turn?) {
+    func update(with turn: Turn?, isAnswering: Bool = false) {
         if turn?.id != turnID {
             turnID = turn?.id
             // A new turn has no answer yet. One that was brought back has, and it was already typed out once.
@@ -22,8 +26,11 @@ final class Typewriter: ObservableObject {
         answer = turn?.answer ?? ""
         answerCount = answer.count
         mayHaveDrawing = answer.contains("```svg") || answer.hasSuffix("```")
+        let (formulas, openStart) = Formula.ranges(in: answer)
+        self.formulas = formulas
+        limit = isAnswering ? openStart ?? answerCount : answerCount
         if !isEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            shownCount = answerCount
+            shownCount = min(answerCount, max(shownCount, limit))
         } else if shownCount < answerCount, timer == nil {
             let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.type() }
             // Common mode keeps the typing going while the user scrolls.
@@ -39,12 +46,20 @@ final class Typewriter: ObservableObject {
     }
 
     private func type() {
-        let next = Self.nextCount(shown: shownCount, of: answerCount)
+        let next = min(limit, Self.skipFormula(formulas, shown: Self.nextCount(shown: shownCount, of: answerCount)))
+        // More text starts the timer again. What is on screen already stays there.
+        guard next > shownCount else { return stop() }
         shownCount = mayHaveDrawing ? Self.skipDrawing(in: answer, shown: next) : next
-        if shownCount >= answerCount {
-            timer?.invalidate()
-            timer = nil
-        }
+        if shownCount >= answerCount { stop() }
+    }
+
+    private func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    static func skipFormula(_ formulas: [Range<Int>], shown: Int) -> Int {
+        formulas.first { $0.lowerBound < shown && shown < $0.upperBound }?.upperBound ?? shown
     }
 
     /// One character at a time, and faster when far behind so long answers do not lag.

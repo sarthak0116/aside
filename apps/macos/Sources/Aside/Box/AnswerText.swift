@@ -8,7 +8,7 @@ struct AnswerText: View {
     @StateObject var formatter = AnswerFormatter()
 
     var body: some View {
-        Text(formatter.format(text, textSize: textSize)).font(.system(size: textSize)).lineSpacing(3)
+        Text(formatter.format(text, textSize: textSize), textSize: textSize).font(.system(size: textSize)).lineSpacing(3)
     }
 }
 

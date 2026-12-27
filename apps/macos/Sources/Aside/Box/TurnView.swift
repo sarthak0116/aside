@@ -49,6 +49,8 @@ struct TurnView: View {
                     ListView(items: items, textSize: textSize)
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
+                case .math(let latex):
+                    FormulaView(latex: latex, textSize: textSize)
                 case .drawing(let svg, let isComplete):
                     DrawingView(
                         svg: isComplete ? svg : nil, isFinished: isFinished && answer == turn.answer,

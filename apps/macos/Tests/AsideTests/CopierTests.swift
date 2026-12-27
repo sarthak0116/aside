@@ -42,6 +42,13 @@ struct CopierTests {
         """)
     }
 
+    @Test func copiesFormulasAsLaTeX() throws {
+        Copier(pasteboard: pasteboard).copy(answer: "**So** \\(x_1*y_1\\):\n\\[\nx \\\\\ny\n\\]\n- $a$ for $5", id: "a")
+        let text = "So \\(x_1*y_1\\):\n\n$$x \\\\\ny$$\n\n• $a$ for $5"
+        #expect(pasteboard.string(forType: .string) == text)
+        #expect(try richText().string == text)
+    }
+
     @Test func keepsFormattingInRichText() throws {
         Copier(pasteboard: pasteboard).copy(
             answer: "# Title\n**bold** *slanted* ~~gone~~ `inline` [my site](https://example.com) plain\n```\nblock\n```", id: "a"
