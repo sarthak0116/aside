@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         chat.prepare()
+        NSApp.servicesProvider = SelectionService { [weak self] in self?.box.show($0) }
 
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
         store.$settings.receive(on: DispatchQueue.main).sink { [weak self] in self?.apply($0) }
@@ -74,10 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openBox() { box.show() }
 
-    @objc private func startNewChat() {
-        chat.startNewChat()
-        box.show()
-    }
+    @objc private func startNewChat() { box.startNewChat() }
+    @objc private func bringBackLastChat() { box.bringBackLastChat() }
 
     @objc private func changeShortcut() {
         // Stop listening first, or pressing the current shortcut would open the box.
@@ -88,7 +87,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func stopAnswer() { box.stop() }
+    @objc private func addFiles() { box.chooseFiles() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
+
+    /// Keeps the standard name, so macOS can tell that reading the clipboard is part of a paste.
+    @objc private func paste(_ sender: Any?) {
+        if box.pasteAttachments() { return }
+        // NSApp.sendAction could come back here when no view takes the paste, and never end.
+        NSApp.keyWindow?.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: sender)
+    }
 
     @objc private func makeTextBigger() { setTextSize(store.settings.textSize + 1) }
     @objc private func makeTextSmaller() { setTextSize(store.settings.textSize - 1) }
@@ -128,6 +135,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         open.target = self
         open.badge = shortcut.map { NSMenuItemBadge(string: $0.title) }
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "").target = self
+        if !chat.lastChat.isEmpty {
+            menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
@@ -142,7 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMainMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(withTitle: "New Chat", action: #selector(startNewChat), keyEquivalent: "n").target = self
+        // The capital T means Cmd+Shift+T.
+        menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "T").target = self
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
+        menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
         // Cmd+= is the same key as Cmd++ without Shift.
         for key in ["+", "="] {
             menu.addItem(withTitle: "Bigger Text", action: #selector(makeTextBigger), keyEquivalent: key).target = self
@@ -155,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         // The capital C means Cmd+Shift+C.
         menu.addItem(withTitle: "Copy Last Answer", action: #selector(copyLastAnswer), keyEquivalent: "C").target = self
-        menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: "Paste", action: #selector(paste(_:)), keyEquivalent: "v").target = self
         menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let item = NSMenuItem()
         item.submenu = menu
