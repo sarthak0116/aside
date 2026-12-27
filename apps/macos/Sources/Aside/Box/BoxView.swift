@@ -14,7 +14,6 @@ final class BoxState: ObservableObject {
     let copier = Copier()
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
-    var onHeightChange: (CGFloat) -> Void = { _ in }
     /// Where the text in the input starts.
     var inputOrigin = CGPoint.zero
     @Published private(set) var flight = Flight()
@@ -38,7 +37,7 @@ final class BoxState: ObservableObject {
 
 struct BoxView: View {
     static let width: CGFloat = 520
-    private static let maxConversationHeight: CGFloat = 320
+    static let maxConversationHeight: CGFloat = 320
     private static let conversationSpace = "conversation"
     static let space = "box"
 
@@ -78,7 +77,6 @@ struct BoxView: View {
         .frame(width: Self.width)
         // The input stays on the bottom edge while the height glides, and the chat fills the rest.
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .onChange(of: fullHeight, initial: true) { state.onHeightChange($1) }
         .onChange(of: chat.turns.isEmpty) { if $1 { state.conversationHeight = 0 } }
         // Clear glass over a busy screen makes text hard to read.
         .background {
@@ -105,11 +103,6 @@ struct BoxView: View {
     }
 
     private var visibleConversationHeight: CGFloat { min(state.conversationHeight, Self.maxConversationHeight) }
-
-    /// The height the box needs. It is not measured from the box itself, which can still be gliding there.
-    private var fullHeight: CGFloat {
-        state.composerHeight + (chat.turns.isEmpty ? 0 : visibleConversationHeight)
-    }
 
     private var conversation: some View {
         ScrollView {

@@ -1,5 +1,6 @@
 import AppKit
 import AsideCore
+import Combine
 import SwiftUI
 
 /// Shows, hides and sizes the box.
@@ -9,6 +10,7 @@ final class BoxController {
     private let typewriter = Typewriter()
     private let panel: BoxPanel
     private let announcer: Announcer
+    private var heights: AnyCancellable?
     private var glide = Glide()
     /// Runs only while the height glides.
     private var frames: CADisplayLink?
@@ -30,10 +32,15 @@ final class BoxController {
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
-        state.onHeightChange = { [weak self] height in
+        // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
+        heights = state.$composerHeight
+            .combineLatest(state.$conversationHeight, chat.$turns.map(\.isEmpty)) { composer, conversation, isEmpty in
+                composer + (isEmpty ? 0 : min(conversation, BoxView.maxConversationHeight))
+            }
+            .removeDuplicates()
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
-            DispatchQueue.main.async { self?.resize(to: height) }
-        }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.resize(to: $0) }
     }
 
     func apply(_ settings: AsideCore.Settings) {
