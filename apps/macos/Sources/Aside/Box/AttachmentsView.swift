@@ -71,7 +71,7 @@ struct AttachmentsView: View {
 
     @ViewBuilder private func removeButton(_ attachment: Attachment) -> some View {
         if let onRemove {
-            RemoveButton(label: "Remove \(attachment.name ?? "the pasted image")") { onRemove(attachment) }
+            RemoveButton(label: "Remove \(attachment.name ?? "Pasted Image")") { onRemove(attachment) }
         }
     }
 }

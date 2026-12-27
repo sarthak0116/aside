@@ -203,14 +203,20 @@ private struct ProblemView: View {
             }
             .font(.system(size: textSize))
             Spacer(minLength: 0)
-            if showsAction { actionButton }
+            if showsAction {
+                VStack(alignment: .trailing, spacing: 6) {
+                    button(actionTitle, action: act)
+                    // The button above only opens another app. The user comes back here afterwards.
+                    if problem == .notInstalled || problem == .loggedOut { button("Try Again", action: onRetry) }
+                }
+            }
         }
         .padding(.top, 4)
     }
 
-    private var actionButton: some View {
-        Button(action: act) {
-            Text(actionTitle)
+    private func button(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
                 .font(.system(size: textSize - 2, weight: .medium))
                 .padding(.horizontal, 11)
                 .frame(height: max(26, textSize + 13))
@@ -243,7 +249,7 @@ private struct ProblemView: View {
 extension Problem {
     var title: String {
         switch self {
-        case .notInstalled: "Claude Code isn't installed"
+        case .notInstalled: "Can't find Claude Code"
         case .loggedOut: "You're logged out"
         case .offline: "You're offline"
         case .limitReached: "You've hit your usage limit"
@@ -253,8 +259,8 @@ extension Problem {
 
     var message: String {
         switch self {
-        case .notInstalled: "Aside needs it to answer your questions."
-        case .loggedOut: "Run claude in Terminal and log in."
+        case .notInstalled: "Install it and log in, then try again."
+        case .loggedOut: "Type claude in Terminal, press Return and log in. Then try again."
         case .offline: "Connect to the internet, then try again."
         case .limitReached(.some(let date)): "You can ask again after \(Self.format(date))."
         case .limitReached(nil): "Try again later."

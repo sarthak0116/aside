@@ -13,13 +13,13 @@ struct ShortcutTests {
     }
 
     @Test func standardShortcut() {
-        #expect(Shortcut.standard.title == "Option+Shift+Space")
+        #expect(Shortcut.standard.title == "⌥⇧Space")
         #expect(Shortcut.standard.carbonModifiers == UInt32(optionKey | shiftKey))
     }
 
     @Test func recordsKeyWithModifiers() throws {
         let shortcut = try #require(try press(kVK_Space, [.command, .control]))
-        #expect(shortcut.title == "Control+Cmd+Space")
+        #expect(shortcut.title == "⌃⌘Space")
         #expect(shortcut.text == "control+cmd+space")
         #expect(shortcut.carbonModifiers == UInt32(cmdKey | controlKey))
     }
@@ -31,7 +31,7 @@ struct ShortcutTests {
 
     @Test func readsText() {
         #expect(Shortcut(text: "Alt + Shift + SPACE") == .standard)
-        #expect(Shortcut(text: "cmd+f5")?.title == "Cmd+F5")
+        #expect(Shortcut(text: "cmd+f5")?.title == "⌘F5")
         for text in ["", "space", "shift+a", "cmd+", "cmd+banana", "hyper+a"] {
             #expect(Shortcut(text: text) == nil, "\(text)")
         }

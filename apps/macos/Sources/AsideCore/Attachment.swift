@@ -70,7 +70,7 @@ public final class Attachment: Identifiable, Equatable {
                 guard let pdf = CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init) else {
                     throw Refusal("\(shortName) can't be read.")
                 }
-                guard !pdf.isEncrypted else { throw Refusal("\(shortName) is protected with a password.") }
+                guard !pdf.isEncrypted else { throw Refusal("\(shortName) is protected with a password. Add a copy without one.") }
                 content = .pdf(data)
                 pageCount = pdf.numberOfPages
             case .text:

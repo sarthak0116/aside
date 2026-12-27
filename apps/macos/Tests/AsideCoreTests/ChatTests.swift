@@ -694,12 +694,14 @@ struct ChatTests {
         let chat = try makeChat()
         #expect(try await attachFile("a.txt", Data(repeating: 97, count: 60_000), to: chat) == true)
         #expect(try await attachFile("b.txt", Data(repeating: 97, count: 40_001), to: chat) == false)
-        #expect(chat.refusal == "b.txt doesn't fit. The limit is \(100_000.formatted()) characters.")
+        #expect(chat.refusal == "b.txt doesn't fit. All files together can have up to \(100_000.formatted()) characters.")
         #expect(try await attachFile("c.txt", Data(repeating: 97, count: 40_000), to: chat) == true)
         #expect(chat.refusal == nil)
         #expect(try await attachFile("a.pdf", AttachmentTests.pdf(pages: 60), to: chat) == true)
         #expect(try await attachFile("b.pdf", AttachmentTests.pdf(pages: 41), to: chat) == false)
-        #expect(chat.refusal == "b.pdf doesn't fit. The limit is 100 pages.")
+        #expect(chat.refusal == "b.pdf doesn't fit. All files together can have up to 100 pages.")
+        chat.dismissRefusal()
+        #expect(chat.refusal == nil)
         #expect(chat.attachments.map(\.name) == ["a.txt", "c.txt", "a.pdf"])
     }
 

@@ -8,7 +8,7 @@ enum ShortcutRecorder {
         let field = RecorderField(shortcut: current)
         let alert = NSAlert()
         alert.messageText = "Change Shortcut"
-        alert.informativeText = "Press the new shortcut. Include Cmd, Option or Control."
+        alert.informativeText = "Press Cmd, Option or Control together with a letter, a number, F1 to F12, Space, Return, Tab or Delete."
         alert.accessoryView = field
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")

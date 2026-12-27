@@ -98,7 +98,7 @@ struct AttachmentTests {
         #expect(try refusal("a.txt", Data([97, 0]))?.hasPrefix("a.txt can't be added.") == true)
         #expect(try refusal("a.png", Data("text".utf8)) == "a.png can't be read.")
         #expect(try refusal("a.pdf", Data("text".utf8)) == "a.pdf can't be read.")
-        #expect(try refusal("a.pdf", Self.pdf(pages: 1, password: "secret")) == "a.pdf is protected with a password.")
+        #expect(try refusal("a.pdf", Self.pdf(pages: 1, password: "secret")) == "a.pdf is protected with a password. Add a copy without one.")
     }
 
     @Test func shortensLongNames() throws {

@@ -102,10 +102,14 @@ struct BoxView: View {
                         .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
                 }
                 if let refusal = chat.refusal {
-                    Text(refusal)
-                        .font(.system(size: state.textSize - 1, weight: .medium))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(refusal)
+                            .font(.system(size: state.textSize - 1, weight: .medium))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        RemoveButton(label: "Dismiss", action: chat.dismissRefusal)
+                            .padding(.top, -4)
+                    }
+                    .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 11))
                 }
                 if let quote = chat.quote {
                     QuoteView(quote: quote, textSize: state.textSize) { chat.quote = nil }

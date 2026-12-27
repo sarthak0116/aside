@@ -74,6 +74,8 @@ struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var state: SettingsState
 
+    private let standard = AsideCore.Settings()
+
     func binding<Value>(_ path: WritableKeyPath<AsideCore.Settings, Value>) -> Binding<Value> {
         Binding(get: { store.settings[keyPath: path] }, set: { value in store.update { $0[keyPath: path] = value } })
     }
@@ -107,7 +109,7 @@ struct SettingsView: View {
             Group {
                 Section {
                     Picker("Model", selection: binding(\.model)) {
-                        ForEach(ClaudeModel.allCases) { Text($0.name).tag($0) }
+                        ForEach(ClaudeModel.allCases) { Text("\($0.name), \($0.purpose)").tag($0) }
                     }
                     Toggle(isOn: binding(\.saveChats)) {
                         Text("Save recent chats")
@@ -136,6 +138,10 @@ struct SettingsView: View {
                         Text("Solid")
                     }
                     Toggle("Typing animation", isOn: binding(\.typingAnimation))
+                    LabeledContent("Box size") {
+                        Button("Reset") { store.update { ($0.width, $0.height) = (standard.width, standard.height) } }
+                            .disabled(store.settings.width == standard.width && store.settings.height == standard.height)
+                    }
                 }
                 Section {
                     LabeledContent {

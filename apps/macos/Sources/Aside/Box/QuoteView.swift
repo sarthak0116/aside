@@ -18,7 +18,7 @@ struct QuoteView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            RemoveButton(label: "Remove the selected text", action: onRemove)
+            RemoveButton(label: "Remove Selected Text", action: onRemove)
                 .padding(.top, -4)
         }
         .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 11))

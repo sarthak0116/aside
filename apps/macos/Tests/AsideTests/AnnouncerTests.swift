@@ -14,6 +14,6 @@ struct AnnouncerTests {
         #expect(Announcer.announcement(for: turn, isAnswering: true) == "Thinking")
         #expect(Announcer.announcement(for: turn, isAnswering: true, isSlow: true) == "Taking longer than usual. You can wait or try again.")
         #expect(Announcer.announcement(for: turn, isAnswering: false)
-            == "Claude Code isn't installed. Aside needs it to answer your questions.")
+            == "Can't find Claude Code. Install it and log in, then try again.")
     }
 }

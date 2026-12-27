@@ -63,7 +63,7 @@ struct StepsView: View {
             .help(AnswerBlock.plainText(step.markdown))
         if let code = step.code {
             let id = "step-\(steps.index)"
-            textButton(copier.copiedID == id ? "Copied" : "Copy") { copier.copy(code, id: id) }
+            textButton(copier.copiedID == id ? "Copied" : "Copy Code") { copier.copy(code, id: id) }
                 .help("Copy the code in this step")
         }
         HStack(spacing: 2) {

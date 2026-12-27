@@ -123,10 +123,10 @@ public final class Chat: ObservableObject {
     private func add(_ attachment: Attachment) throws {
         let all = attachments + [attachment]
         guard all.reduce(0, { $0 + $1.characterCount }) <= Attachment.characterLimit else {
-            throw Refusal("\(attachment.shortName) doesn't fit. The limit is \(Attachment.characterLimit.formatted()) characters.")
+            throw Refusal("\(attachment.shortName) doesn't fit. All files together can have up to \(Attachment.characterLimit.formatted()) characters.")
         }
         guard all.reduce(0, { $0 + $1.pageCount }) <= Attachment.pageLimit else {
-            throw Refusal("\(attachment.shortName) doesn't fit. The limit is \(Attachment.pageLimit) pages.")
+            throw Refusal("\(attachment.shortName) doesn't fit. All files together can have up to \(Attachment.pageLimit) pages.")
         }
         attachments = all
     }
@@ -135,6 +135,8 @@ public final class Chat: ObservableObject {
         attachments.removeAll { $0 == attachment }
         refusal = nil
     }
+
+    public func dismissRefusal() { refusal = nil }
 
     public func send(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
