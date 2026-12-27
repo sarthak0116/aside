@@ -31,7 +31,10 @@ open /Applications/Aside.app
 | Option+Shift+Space | Open or hide the box |
 | Enter | Send |
 | Shift+Enter | New line |
+| Cmd+. | Stop the answer |
+| Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Esc | Hide the box |
 | Up Arrow in an empty box | Edit the last question |
 
