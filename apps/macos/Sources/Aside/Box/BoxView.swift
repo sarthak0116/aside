@@ -152,24 +152,33 @@ struct BoxView: View {
                 .font(.system(size: state.textSize + 1))
                 .lineLimit(1...5)
                 .focused($isInputFocused)
-            if !chat.turns.isEmpty { newChatButton }
+            if !chat.turns.isEmpty {
+                iconButton("square.and.pencil", "New Chat", help: "New Chat (Cmd+N)", action: onNewChat)
+            } else if !chat.lastChat.isEmpty {
+                iconButton("arrow.uturn.backward", "Bring Back Last Chat", help: "Bring Back Last Chat (Cmd+Shift+T)") {
+                    chat.bringBackLastChat()
+                    state.openCount += 1
+                }
+            }
             modelPicker
             sendButton
         }
         .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
     }
 
-    private var newChatButton: some View {
-        Button(action: onNewChat) {
-            Image(systemName: "square.and.pencil")
+    private func iconButton(
+        _ symbol: String, _ label: String, help: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("New Chat (Cmd+N)")
-        .accessibilityLabel("New Chat")
+        .help(help)
+        .accessibilityLabel(label)
     }
 
     private var modelPicker: some View {

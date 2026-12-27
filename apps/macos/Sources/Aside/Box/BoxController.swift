@@ -14,8 +14,8 @@ final class BoxController {
         self.chat = chat
         let hostingView = NSHostingView(rootView: BoxView(
             chat: chat, state: state, typewriter: typewriter, reader: state.reader,
-            onNewChat: { [chat, state] in
-                chat.startNewChat()
+            onNewChat: { [chat, state, typewriter] in
+                chat.startNewChat(shownCount: typewriter.shownCount)
                 state.openCount += 1
             },
             onStop: { [chat, typewriter] in chat.stop(shownCount: typewriter.shownCount) }
@@ -45,6 +45,16 @@ final class BoxController {
     }
 
     func stop() { chat.stop(shownCount: typewriter.shownCount) }
+
+    func startNewChat() {
+        chat.startNewChat(shownCount: typewriter.shownCount)
+        show()
+    }
+
+    func bringBackLastChat() {
+        chat.bringBackLastChat()
+        show()
+    }
 
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]

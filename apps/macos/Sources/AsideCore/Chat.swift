@@ -33,6 +33,8 @@ public final class Chat: ObservableObject {
     /// True when `claude` has been silent for a while, so it may be stuck.
     @Published public private(set) var isSlow = false
     @Published public private(set) var isSearching = false
+    /// The chat that New Chat cleared. Kept only in memory, and only until the next question.
+    @Published public private(set) var lastChat: [Turn] = []
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
     }
@@ -40,7 +42,8 @@ public final class Chat: ObservableObject {
     private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
-    private var startedAt = Date.now
+    /// Not private, so a test can move it to another day.
+    var startedAt = Date.now
     /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
     private var needsReminder = false
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
@@ -73,6 +76,7 @@ public final class Chat: ObservableObject {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
+        lastChat = []
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
         turns.append(Turn(question: question))
@@ -111,10 +115,23 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
-    public func startNewChat() {
+    /// Clears the chat, but keeps it for `bringBackLastChat`. An unfinished answer is stopped first.
+    public func startNewChat(shownCount: Int = .max) {
+        stop(shownCount: shownCount)
+        if !turns.isEmpty { lastChat = turns }
         quit()
         turns = []
         start()
+    }
+
+    /// Undoes New Chat.
+    public func bringBackLastChat() {
+        guard !lastChat.isEmpty else { return }
+        // The box may have stayed open since yesterday.
+        prepare()
+        turns = lastChat
+        lastChat = []
+        needsReminder = true
     }
 
     public func quit() {

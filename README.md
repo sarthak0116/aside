@@ -29,6 +29,7 @@ open /Applications/Aside.app
 | Keys | Action |
 |---|---|
 | Option+Shift+Space | Open or hide the box |
+| Cmd+Shift+T | Bring back the last chat |
 | Enter | Send |
 | Shift+Enter | New line |
 | Cmd+. | Stop the answer |
