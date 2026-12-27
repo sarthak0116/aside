@@ -12,14 +12,24 @@ final class BoxState: ObservableObject {
     @Published var composerHeight: CGFloat = 0
     let reader = ReadingPosition()
     let copier = Copier()
+    var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
+    var onAddFiles: () -> Void = {}
     /// Where the text in the input starts.
     var inputOrigin = CGPoint.zero
     @Published private(set) var flight = Flight()
 
     func submit(to chat: Chat, reduceMotion: Bool = Motion.isReduced) {
         guard !chat.isAnswering else { return }
+        // A file added a moment ago must not miss its question, so wait for it.
+        if let loading = chat.loading {
+            let question = draft
+            Task { @MainActor in
+                if await loading.value, draft == question { submit(to: chat) }
+            }
+            return
+        }
         let lastID = chat.turns.last?.id
         chat.send(draft)
         draft = ""
@@ -69,6 +79,20 @@ struct BoxView: View {
                         .opacity(chat.turns.count == 1 ? state.flight.progress : 1)
                         .followsFlight(state.flight)
                 }
+                if !chat.attachments.isEmpty {
+                    AttachmentsView(attachments: chat.attachments, textSize: state.textSize, onRemove: chat.remove)
+                        .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
+                }
+                if let refusal = chat.refusal {
+                    Text(refusal)
+                        .font(.system(size: state.textSize - 1, weight: .medium))
+                        .foregroundStyle(Color(nsColor: .labelColor))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(EdgeInsets(top: 11, leading: 16, bottom: 0, trailing: 16))
+                }
+                if let quote = chat.quote {
+                    QuoteView(quote: quote, textSize: state.textSize) { chat.quote = nil }
+                }
                 composer
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -110,10 +134,13 @@ struct BoxView: View {
                 ForEach(chat.turns) { turn in
                     TurnView(
                         turn: turn,
+                        onFollow: state.onFollow,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
+                        isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         isFinished: turn.id != chat.turns.last?.id || !(chat.isAnswering || isTyping),
+                        isLast: turn.id == chat.turns.last?.id,
                         flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),
                         copier: state.copier,
                         onRetry: chat.retry
@@ -180,10 +207,11 @@ struct BoxView: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
+            addButton
             TextField(
                 "Question",
                 text: $state.draft,
-                prompt: Text(state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
+                prompt: Text(Self.hint(for: chat.attachments) ?? state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
                 axis: .vertical
             )
@@ -194,24 +222,51 @@ struct BoxView: View {
                 .modifier(PromptFade(animatableData: state.flight.progress, isEmpty: state.draft.isEmpty))
                 .followsFlight(state.flight)
                 .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .named(Self.space)).origin }) { state.inputOrigin = $0 }
-            if !chat.turns.isEmpty { newChatButton }
+            if !chat.turns.isEmpty {
+                iconButton("square.and.pencil", "New Chat", help: "New Chat (Cmd+N)", action: onNewChat)
+            } else if !chat.lastChat.isEmpty {
+                iconButton("arrow.uturn.backward", "Bring Back Last Chat", help: "Bring Back Last Chat (Cmd+Shift+T)") {
+                    chat.bringBackLastChat()
+                    state.openCount += 1
+                }
+            }
             modelPicker
             sendButton
         }
-        .padding(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 10))
+        .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
     }
 
-    private var newChatButton: some View {
-        Button(action: onNewChat) {
-            Image(systemName: "square.and.pencil")
+    static func hint(for attachments: [Attachment]) -> String? {
+        guard let first = attachments.first else { return nil }
+        return "Ask about \(attachments.count == 1 ? first.shortName : "\(attachments.count) files")…"
+    }
+
+    private var addButton: some View {
+        Button(action: state.onAddFiles) {
+            Image(systemName: "plus")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .frame(width: 24, height: 24)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Add Files (Cmd+O)")
+        .accessibilityLabel("Add Files")
+    }
+
+    private func iconButton(
+        _ symbol: String, _ label: String, help: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("New Chat (Cmd+N)")
-        .accessibilityLabel("New Chat")
+        .help(help)
+        .accessibilityLabel(label)
     }
 
     private var modelPicker: some View {

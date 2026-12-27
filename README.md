@@ -29,13 +29,36 @@ open /Applications/Aside.app
 | Keys | Action |
 |---|---|
 | Option+Shift+Space | Open or hide the box |
+| Cmd+Shift+T | Bring back the last chat |
 | Enter | Send |
 | Shift+Enter | New line |
+| Cmd+. | Stop the answer |
+| Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Esc | Hide the box |
+| Up Arrow in an empty box | Edit the last question |
 
 The menu bar icon has options to change the shortcut and start Aside at login.
 
+When an answer is a list of steps, press Follow to see one step at a time in a small box over the app you need them in.
+
 Other settings are in a file. See [Settings](docs/settings.md).
+
+## Recent chats
+
+Aside keeps your last 20 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one from Recent Chats in the menu bar menu, or choose Clear Recent Chats there to delete them all. Files and images are not saved, only their names. To save nothing, set [`saveChats`](docs/settings.md) to `false`.
+
+## Ask about selected text
+
+Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.
+
+To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
+
+## Ask about files
+
+Drag files onto the box, copy them and press Cmd+V, or choose them with the + button or Cmd+O. You can add images, PDFs and text files, up to 5 for each question. To ask about a screenshot, copy it and press Cmd+V.
+
+Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac.
 
 Aside is an unofficial project and is not affiliated with Anthropic.

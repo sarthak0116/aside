@@ -3,12 +3,13 @@ import SwiftUI
 
 /// What Claude is doing while there is nothing to read yet.
 enum Status {
-    case thinking, searching, stopped
+    case thinking, searching, drawing, stopped
 
     var title: String {
         switch self {
         case .thinking: "Thinking…"
         case .searching: "Searching the web…"
+        case .drawing: "Drawing…"
         case .stopped: "Stopped"
         }
     }
@@ -16,7 +17,7 @@ enum Status {
     /// The pictures of a small loop: dots that fill up, or the Earth turning.
     fileprivate var symbols: [NSImage?] {
         switch self {
-        case .thinking:
+        case .thinking, .drawing:
             [0.3, 0.6, 1].map { NSImage(systemSymbolName: "ellipsis", variableValue: $0, accessibilityDescription: nil) }
         case .searching:
             ["americas", "asia.australia", "central.south.asia", "europe.africa"].map {

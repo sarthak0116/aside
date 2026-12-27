@@ -23,6 +23,8 @@ public final class SettingsStore: ObservableObject {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         isNew = !FileManager.default.fileExists(atPath: file.path)
         if isNew { save() }
+        // The user may have turned saving off in a file that cannot be read now, so save nothing until it can.
+        if !isNew { settings.saveChats = false }
         load()
         // Some editors replace the file and others write into it, so watch both the folder and the file.
         folderWatcher = watch(file.deletingLastPathComponent())

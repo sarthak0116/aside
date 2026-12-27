@@ -19,30 +19,64 @@ public enum Problem: Equatable {
 public struct Turn: Identifiable, Equatable {
     public let id = UUID()
     public let question: String
+    public internal(set) var quote: Quote?
+    public internal(set) var attachments: [Attachment] = []
     public internal(set) var answer = ""
     public internal(set) var problem: Problem?
     public internal(set) var wasStopped = false
+    /// The same for all turns of a chat. It survives New Chat and restarts, so a chat is saved only once.
+    public internal(set) var chatID = UUID()
+    var date = Date.now
 }
 
 /// The chat shown in the box. Use it from the main thread.
 public final class Chat: ObservableObject {
-    @Published public private(set) var turns: [Turn] = []
-    @Published public private(set) var isAnswering = false
+    @Published public private(set) var turns: [Turn] = [] {
+        didSet { if let first = turns.first { chatID = first.chatID } }
+    }
+    @Published public private(set) var isAnswering = false {
+        didSet { restartWait() }
+    }
+    /// True when `claude` has been silent for a while, so it may be stuck.
+    @Published public private(set) var isSlow = false
     @Published public private(set) var isSearching = false
+    /// The chat that New Chat cleared. Kept only in memory, and only until the next question.
+    @Published public private(set) var lastChat: [Turn] = []
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
     }
+    /// Goes with the next question. It is never sent on its own.
+    @Published public var quote: Quote?
+    /// Go with the next question, like the quote.
+    @Published public private(set) var attachments: [Attachment] = []
+    /// Why something could not be attached, until the user tries again.
+    @Published public private(set) var refusal: String?
+    /// Set while files are being read. Its value is true if all of them were attached.
+    public private(set) var loading: Task<Bool, Never>?
+    private var unread: [Attachment.Source] = []
 
+    /// Follows the turns, and stays the same while `retry` replaces the only one.
+    private var chatID = UUID()
+    private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
-    private var startedAt = Date.now
+    /// Not private, so a test can move it to another day.
+    var startedAt = Date.now
     /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
     private var needsReminder = false
+    /// The turn that `retry` asked again. Its answer comes back if the new attempt fails.
+    private(set) var replaced: Turn?
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
+    private var wait: DispatchWorkItem?
 
-    public init(model: ClaudeModel = .sonnet, findClaude: @escaping () -> URL? = { ClaudeLocator.find() }) {
+    public init(
+        model: ClaudeModel = .sonnet,
+        slowDelay: TimeInterval = 20,
+        findClaude: @escaping () -> URL? = { ClaudeLocator.find() }
+    ) {
         self.model = model
+        self.slowDelay = slowDelay
         self.findClaude = findClaude
     }
 
@@ -55,33 +89,102 @@ public final class Chat: ObservableObject {
         if process == nil { start() }
     }
 
+    /// Reads files and images one by one in the background, then attaches them to the next question.
+    public func attach(_ sources: [Attachment.Source]) {
+        unread += sources
+        guard loading == nil else { return }
+        refusal = nil
+        loading = Task { @MainActor [weak self] in
+            var refusals: [String] = []
+            while let source = self?.unread.first {
+                if self?.attachments.count == Attachment.countLimit {
+                    refusals.append("Only \(Attachment.countLimit) files fit in one question.")
+                    self?.unread = []
+                    break
+                }
+                let result = await Task.detached { Result { try Attachment(source) } }.value
+                guard let self, !Task.isCancelled else { return false }
+                unread.removeFirst()
+                do { try add(result.get()) } catch { refusals.append(error.localizedDescription) }
+            }
+            guard let self, !Task.isCancelled else { return false }
+            loading = nil
+            refusal = refusals.first
+            if refusals.count > 1 { refusal? += " \(refusals.count - 1) more could not be added." }
+            return refusals.isEmpty
+        }
+    }
+
+    private func add(_ attachment: Attachment) throws {
+        let all = attachments + [attachment]
+        guard all.reduce(0, { $0 + $1.characterCount }) <= Attachment.characterLimit else {
+            throw Refusal("\(attachment.shortName) doesn't fit. The limit is \(Attachment.characterLimit.formatted()) characters.")
+        }
+        guard all.reduce(0, { $0 + $1.pageCount }) <= Attachment.pageLimit else {
+            throw Refusal("\(attachment.shortName) doesn't fit. The limit is \(Attachment.pageLimit) pages.")
+        }
+        attachments = all
+    }
+
+    public func remove(_ attachment: Attachment) {
+        attachments.removeAll { $0 == attachment }
+        refusal = nil
+    }
+
     public func send(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering else { return }
+        let (quote, attachments) = (quote, attachments)
+        self.quote = nil
+        self.attachments = []
+        refusal = nil
+        replaced = nil
+        ask(question, about: quote, attachments)
+    }
 
+    private func ask(_ question: String, about quote: Quote?, _ attachments: [Attachment]) {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
+        lastChat = []
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
-        turns.append(Turn(question: question))
+        let turn = Turn(question: question, quote: quote, attachments: attachments, chatID: chatID)
+        turns.append(turn)
         guard let process else {
             turns[turns.count - 1].problem = .notInstalled
             return
         }
         isAnswering = true
         unfinished += 1
-        process.ask(reminder + question)
+        let missing = attachments.filter { !$0.isAvailable }
+        process.ask(reminder + Turn.note(about: missing) + turn.prompt, with: attachments)
         needsReminder = false
     }
 
-    /// Asks the last question again after a problem.
+    /// Asks the last question again, also when `claude` is slow. The new answer replaces the old one.
     public func retry() {
-        guard !isAnswering, let last = turns.last, last.problem != nil else { return }
-        let needsRestart = last.problem == .loggedOut
+        guard let last = turns.last, isSlow || !isAnswering else { return }
+        // A silent attempt is not worth keeping, but the answer it was to replace is.
+        if !isSlow { replaced = last }
         turns.removeLast()
-        if needsRestart { quit() }
-        send(last.question)
+        // A new process does not know the old answer, so it cannot repeat it or refer to it.
+        quit()
+        ask(last.question, about: last.quote, last.attachments)
+        bringBackReplaced()
+    }
+
+    /// Shows the old answer again if the new attempt ended with a problem, or was stopped before it had any text.
+    private func bringBackReplaced() {
+        guard !isAnswering, var old = replaced else { return }
+        // Forget it now, or it could come back in another chat.
+        replaced = nil
+        guard !old.answer.isEmpty, let last = turns.last,
+              last.problem != nil || last.wasStopped && last.answer.isEmpty else { return }
+        old.problem = last.problem
+        turns[turns.count - 1] = old
+        // This process does not know the old answer. The next one gets it in the reminder.
+        quit()
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -90,6 +193,7 @@ public final class Chat: ObservableObject {
         turns[index].answer = String(turns[index].answer.prefix(shownCount))
         turns[index].wasStopped = true
         stop()
+        bringBackReplaced()
     }
 
     private func stop() {
@@ -99,10 +203,39 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
-    public func startNewChat() {
+    /// Clears the chat, but keeps it for `bringBackLastChat`. An unfinished answer is stopped first.
+    public func startNewChat(shownCount: Int = .max) {
+        stop(shownCount: shownCount)
+        if !turns.isEmpty { lastChat = turns }
         quit()
         turns = []
+        chatID = UUID()
+        quote = nil
+        loading?.cancel()
+        loading = nil
+        unread = []
+        attachments = []
+        refusal = nil
         start()
+    }
+
+    /// Undoes New Chat.
+    public func bringBackLastChat() {
+        guard !lastChat.isEmpty else { return }
+        // The box may have stayed open since yesterday.
+        prepare()
+        turns = lastChat
+        lastChat = []
+        needsReminder = true
+    }
+
+    /// Shows an older chat. `claude` hears about it with the next question.
+    public func open(_ turns: [Turn], shownCount: Int) {
+        // The chat that New Chat cleared still has its files.
+        if let last = lastChat.first, last.chatID == turns.first?.chatID { return bringBackLastChat() }
+        startNewChat(shownCount: shownCount)
+        self.turns = turns
+        needsReminder = true
     }
 
     public func quit() {
@@ -113,6 +246,16 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
+    /// Any output shows that `claude` still works, so the wait starts again from there.
+    private func restartWait() {
+        wait?.cancel()
+        if isSlow { isSlow = false }
+        guard isAnswering else { return }
+        let work = DispatchWorkItem { [weak self] in self?.isSlow = true }
+        wait = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + slowDelay, execute: work)
+    }
+
     private func start() {
         guard let executable = findClaude() else { return }
         needsReminder = !turns.isEmpty
@@ -120,6 +263,10 @@ public final class Chat: ObservableObject {
         process = try? ClaudeProcess(
             executable: executable,
             model: model,
+            onOutput: { [weak self] in
+                guard let self, $0 === process else { return }
+                restartWait()
+            },
             onEvent: { [weak self] in self?.handle($1, from: $0) },
             onExit: { [weak self] in self?.handleExit(of: $0) }
         )
@@ -130,9 +277,10 @@ public final class Chat: ObservableObject {
         var parts: [String] = []
         var count = 0
         for turn in turns.reversed() where !turn.answer.isEmpty {
-            let part = "User: \(turn.question)\n\nYou: \(turn.answer)"
+            // The text of a long file must not push out the chat itself.
+            guard let part = [turn.recap(withText: true), turn.recap(withText: false)]
+                .first(where: { count + $0.count <= limit }) else { break }
             count += part.count
-            if count > limit { break }
             parts.insert(part, at: 0)
         }
         guard !parts.isEmpty else { return "" }
@@ -168,13 +316,16 @@ public final class Chat: ObservableObject {
             isAnswering = false
             isSearching = false
         }
+        bringBackReplaced()
     }
 
     private func handleExit(of sender: ClaudeProcess) {
         guard sender === process else { return }
         if isAnswering, let index = turns.indices.last, turns[index].problem == nil {
-            turns[index].problem = .other("Claude stopped unexpectedly.")
+            let message = ["Claude stopped unexpectedly.", sender.lastError].compactMap { $0 }
+            turns[index].problem = .other(message.joined(separator: "\n"))
         }
         quit()
+        bringBackReplaced()
     }
 }

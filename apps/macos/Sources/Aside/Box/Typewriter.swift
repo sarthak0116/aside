@@ -7,15 +7,21 @@ final class Typewriter: ObservableObject {
 
     var isEnabled = true
     private var turnID: Turn.ID?
+    private var answer = ""
     private var answerCount = 0
+    /// Checked when text arrives, because searching a long answer in every frame is slow.
+    private var mayHaveDrawing = false
     private var timer: Timer?
 
     func update(with turn: Turn?) {
         if turn?.id != turnID {
             turnID = turn?.id
-            shownCount = 0
+            // A new turn has no answer yet. One that was brought back has, and it was already typed out once.
+            shownCount = turn?.answer.count ?? 0
         }
-        answerCount = turn?.answer.count ?? 0
+        answer = turn?.answer ?? ""
+        answerCount = answer.count
+        mayHaveDrawing = answer.contains("```svg") || answer.hasSuffix("```")
         if !isEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             shownCount = answerCount
         } else if shownCount < answerCount, timer == nil {
@@ -33,7 +39,8 @@ final class Typewriter: ObservableObject {
     }
 
     private func type() {
-        shownCount = Self.nextCount(shown: shownCount, of: answerCount)
+        let next = Self.nextCount(shown: shownCount, of: answerCount)
+        shownCount = mayHaveDrawing ? Self.skipDrawing(in: answer, shown: next) : next
         if shownCount >= answerCount {
             timer?.invalidate()
             timer = nil
@@ -43,5 +50,22 @@ final class Typewriter: ObservableObject {
     /// One character at a time, and faster when far behind so long answers do not lag.
     static func nextCount(shown: Int, of total: Int) -> Int {
         min(total, shown + 1 + max(0, total - shown) / 30)
+    }
+
+    /// Goes to the end of a drawing at once, because its source is never on screen.
+    static func skipDrawing(in answer: String, shown: Int) -> Int {
+        var index = answer.index(answer.startIndex, offsetBy: shown)
+        let line = answer[..<index].lastIndex(of: "\n").map(answer.index(after:)) ?? answer.startIndex
+        // Show the start of a code block whole, or its first characters would show as text.
+        for fence in ["```", "```svg"] where line < index && answer[line...].hasPrefix(fence) {
+            index = max(index, answer.index(line, offsetBy: fence.count))
+        }
+        var end = index
+        if case .drawing(_, isComplete: false) = AnswerBlock.parse(String(answer[..<index])).last {
+            // The closing fence can arrive in two parts, so look a little further back.
+            let start = answer.index(index, offsetBy: -4)
+            end = answer[start...].firstRange(of: "\n```")?.upperBound ?? answer.endIndex
+        }
+        return answer.distance(from: answer.startIndex, to: end)
     }
 }
