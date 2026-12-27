@@ -107,4 +107,32 @@ struct SettingsTests {
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: file.path) == target.path)
         #expect(try readFile()["model"] as? String == "haiku")
     }
+
+    @Test func savesNumbersTheWayPeopleWriteThem() throws {
+        let store = SettingsStore(file: file)
+        store.update { $0.glassTint = 0.55 }
+        #expect(try String(contentsOf: file, encoding: .utf8).contains("\"glassTint\" : 0.55,"))
+        #expect(SettingsStore(file: file).settings.glassTint == 0.55)
+    }
+
+    @Test func saysWhenAChangeCannotBeSaved() throws {
+        try write("{}")
+        let store = SettingsStore(file: file)
+        let folder = file.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        store.update { $0.model = .haiku }
+        #expect(store.problem != nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        store.load()
+        #expect(store.problem == nil)
+        #expect(store.settings.model == .sonnet)
+    }
+
+    @Test func noticesABrokenFileWhenSaving() throws {
+        let store = SettingsStore(file: file)
+        try write("{")
+        store.update { $0.model = .haiku }
+        #expect(store.problem != nil)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "{")
+    }
 }

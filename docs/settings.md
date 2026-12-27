@@ -1,8 +1,12 @@
 # Settings
 
-Aside keeps its settings in `~/.config/aside/settings.json`. To open the file, choose Settings from the menu bar icon.
+Choose Settings from the menu bar icon, or press Cmd+comma in the box. Changes apply at once.
 
-Changes apply as soon as you save. Changes made in the app, such as picking another model, are written to the file. Delete a line to go back to its default.
+## The settings file
+
+Aside keeps its settings in `~/.config/aside/settings.json`, except Start at login, which macOS keeps. To edit the file, press Open settings.json in the settings window.
+
+Changes apply as soon as you save, and the settings window shows them. Changes made in the app are written to the file. Delete a line to go back to its default.
 
 ```json
 {
@@ -24,4 +28,4 @@ Changes apply as soon as you save. Changes made in the app, such as picking anot
 | `textSize` | `11` to `20`. In the box, press Cmd and `+`, `-` or `0` | `13` |
 | `typingAnimation` | `true` types answers out, `false` shows text as it arrives | `true` |
 
-If the file has a mistake, Aside tells you what is wrong and keeps using the last working value.
+If the file has a mistake, Aside tells you what is wrong and keeps using the last working value. Until you fix it, the settings window cannot change the settings in the file, so nothing you wrote is lost.

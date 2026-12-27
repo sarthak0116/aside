@@ -16,9 +16,11 @@ public struct Settings: Equatable {
     public init() {}
 
     var json: [String: Any] {
-        [
-            "glassTint": glassTint, "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
-            "textSize": textSize, "typingAnimation": typingAnimation,
+        // A plain Double such as 0.55 is written as 0.55000000000000004.
+        func decimal(_ number: Double) -> NSDecimalNumber { NSDecimalNumber(string: "\(number)") }
+        return [
+            "glassTint": decimal(glassTint), "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
+            "textSize": decimal(textSize), "typingAnimation": typingAnimation,
         ]
     }
 

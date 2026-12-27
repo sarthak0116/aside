@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var globalShortcut = GlobalShortcut { [weak self] in self?.box.toggle() }
     /// The shortcut macOS accepted, which can differ from the settings.
     private var shortcut: Shortcut?
+    private let settingsState = SettingsState()
+    private lazy var settingsWindow = SettingsWindow(store: store, state: settingsState)
     private var subscriptions: Set<AnyCancellable> = []
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
@@ -26,11 +28,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentChats.follow(chat)
         NSApp.servicesProvider = SelectionService { [weak self] in self?.box.show($0) }
 
+        settingsState.readStartsAtLogin = { SMAppService.mainApp.status == .enabled }
+        settingsState.onToggleStartAtLogin = { [weak self] in self?.toggleStartAtLogin() }
+        settingsState.onChangeShortcut = { [weak self] in self?.changeShortcut() }
+        settingsState.onOpenFile = { [weak self] in self?.openSettingsFile() }
+
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
         store.$settings.receive(on: DispatchQueue.main).sink { [weak self] in self?.apply($0) }
             .store(in: &subscriptions)
+        // Only when it changes. Otherwise every other setting would try a refused shortcut again and show the alert again.
+        store.$settings.map(\.shortcut).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in
+            guard let self, shortcut != $0 else { return }
+            settingsState.refusedShortcut = use($0) ? nil : $0
+        }.store(in: &subscriptions)
         store.$problem.compactMap { $0 }.receive(on: DispatchQueue.main).sink { [weak self] in
-            self?.showAlert("There's a problem in settings.json", $0 + "\n\nAside is using the last working value.")
+            // The settings window shows the problem itself.
+            guard let self, !settingsWindow.occlusionState.contains(.visible) else { return }
+            showAlert("There's a problem in settings.json", $0)
         }.store(in: &subscriptions)
         if store.isNew {
             DispatchQueue.main.async { [self] in box.introduce(shortcut: shortcut ?? store.settings.shortcut) }
@@ -55,24 +69,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func apply(_ settings: AsideCore.Settings) {
         if chat.model != settings.model { chat.model = settings.model }
-        if shortcut != settings.shortcut { use(settings.shortcut) }
         recentChats.isOn = settings.saveChats
         box.apply(settings)
     }
 
     /// Switches to a new shortcut, or keeps the old one if macOS refuses it.
-    @discardableResult
     private func use(_ new: Shortcut) -> Bool {
         if globalShortcut.register(new) {
             shortcut = new
             return true
         }
         if let shortcut { globalShortcut.register(shortcut) }
-        showAlert("\(new.title) can't be used", "Another app may be using it. Choose Change Shortcut from the Aside menu to pick another.")
+        showAlert("\(new.title) can't be used", "Another app may be using it. Choose Settings from the Aside menu to pick another.")
         return false
     }
 
     @objc private func openSettings() {
+        // Cmd+comma also works while a dialog is open.
+        guard NSApp.modalWindow == nil else { return }
+        // The box floats over normal windows, so it would cover this one.
+        box.hide()
+        settingsWindow.open()
+    }
+
+    private func openSettingsFile() {
         // Use the text editor, because .json files often open in a browser or Xcode.
         let editor = NSWorkspace.shared.urlForApplication(toOpen: UTType.plainText)
             ?? URL(fileURLWithPath: "/System/Applications/TextEdit.app")
@@ -107,12 +127,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if alert.runModal() == .alertFirstButtonReturn { recentChats.clear() }
     }
 
-    @objc private func changeShortcut() {
+    private func changeShortcut() {
         // Stop listening first, or pressing the current shortcut would open the box.
         globalShortcut.unregister()
         let old = shortcut ?? store.settings.shortcut
         let new = ShortcutRecorder.run(current: old) ?? old
-        if use(new) { store.update { $0.shortcut = new } }
+        if use(new) {
+            settingsState.refusedShortcut = nil
+            store.update { $0.shortcut = new }
+        }
     }
 
     @objc private func stopAnswer() { box.stop() }
@@ -135,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.update { $0.textSize = min(max(size, sizes.lowerBound), sizes.upperBound) }
     }
 
-    @objc private func toggleStartAtLogin() {
+    private func toggleStartAtLogin() {
         do {
             if SMAppService.mainApp.status == .enabled {
                 try SMAppService.mainApp.unregister()
@@ -170,10 +193,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = makeRecentChatsMenu()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
-        let login = menu.addItem(withTitle: "Start at Login", action: #selector(toggleStartAtLogin), keyEquivalent: "")
-        login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
@@ -202,6 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "T").target = self
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
         menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         // Cmd+= is the same key as Cmd++ without Shift.
         for key in ["+", "="] {
             menu.addItem(withTitle: "Bigger Text", action: #selector(makeTextBigger), keyEquivalent: key).target = self

@@ -36,20 +36,19 @@ open /Applications/Aside.app
 | Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
+| Cmd+comma | Settings |
 | Esc | Hide the box, or cancel an edit |
 | Up Arrow in an empty box | Edit your last question and ask it again |
 
 You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.
 
-The menu bar icon has options to change the shortcut and start Aside at login.
+To change the shortcut, the model, the text size and more, or to start Aside at login, choose Settings from the menu bar icon. See [Settings](docs/settings.md).
 
 When an answer is a list of steps, press the numbered list button to see one step at a time in a small box over the app you need them in.
 
-Other settings are in a file. See [Settings](docs/settings.md).
-
 ## Recent chats
 
-Aside keeps your last 20 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one from Recent Chats in the menu bar menu, or choose Clear Recent Chats there to delete them all. Files and images are not saved, only their names. To save nothing, set [`saveChats`](docs/settings.md) to `false`.
+Aside keeps your last 20 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one from Recent Chats in the menu bar menu, or choose Clear Recent Chats there to delete them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
 
 ## Ask about selected text
 

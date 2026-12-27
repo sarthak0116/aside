@@ -154,6 +154,8 @@ final class BoxController {
         show()
     }
 
+    func hide() { panel.orderOut(nil) }
+
     func toggle() {
         if panel.isVisible, panel.isKeyWindow {
             panel.orderOut(nil)

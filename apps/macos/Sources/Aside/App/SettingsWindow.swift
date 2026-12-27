@@ -1,0 +1,163 @@
+import AppKit
+import AsideCore
+import Combine
+import SwiftUI
+
+/// What the settings window shows and does that is not in the settings file.
+final class SettingsState: ObservableObject {
+    @Published var startsAtLogin = false
+    /// The shortcut from the settings if macOS did not accept it.
+    @Published var refusedShortcut: Shortcut?
+    var readStartsAtLogin: () -> Bool = { false }
+    var onToggleStartAtLogin: () -> Void = {}
+    var onChangeShortcut: () -> Void = {}
+    var onOpenFile: () -> Void = {}
+}
+
+/// The one settings window. It is hidden when closed and used again.
+final class SettingsWindow: NSWindow {
+    private let store: SettingsStore
+    private let state: SettingsState
+    /// The app to go back to when the window closes.
+    private var previousApp: NSRunningApplication?
+    private var appChanges: AnyCancellable?
+
+    init(store: SettingsStore, state: SettingsState) {
+        self.store = store
+        self.state = state
+        super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        contentViewController = NSHostingController(rootView: SettingsView(store: store, state: state))
+        title = "Aside Settings"
+        isReleasedWhenClosed = false
+        collectionBehavior = .moveToActiveSpace
+    }
+
+    func open() {
+        if !isVisible {
+            // Forget an earlier failure to save, so the user can try again.
+            store.load()
+            layoutIfNeeded()
+            center()
+            // The user can visit other apps while the window is open, for example to edit the file.
+            appChanges = NSWorkspace.shared.notificationCenter
+                .publisher(for: NSWorkspace.didActivateApplicationNotification)
+                .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+                .prepend([NSWorkspace.shared.frontmostApplication].compactMap { $0 })
+                .filter { $0 != .current }
+                .sink { [weak self] in self?.previousApp = $0 }
+        }
+        NSApp.activate()
+        makeKeyAndOrderFront(nil)
+    }
+
+    /// Reads what can change outside Aside, such as in System Settings.
+    func refresh() { state.startsAtLogin = state.readStartsAtLogin() }
+
+    override func becomeKey() {
+        super.becomeKey()
+        refresh()
+    }
+
+    override func close() {
+        super.close()
+        appChanges = nil
+        // Without a menu bar of its own, Aside would stay active with nothing to type in.
+        if NSApp.isActive, let previousApp {
+            NSApp.yieldActivation(to: previousApp)
+            previousApp.activate(from: .current)
+        }
+        previousApp = nil
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var state: SettingsState
+
+    func binding<Value>(_ path: WritableKeyPath<AsideCore.Settings, Value>) -> Binding<Value> {
+        Binding(get: { store.settings[keyPath: path] }, set: { value in store.update { $0[keyPath: path] = value } })
+    }
+
+    /// Whole percents, so dragging does not write a long number for every point.
+    var glassTint: Binding<Double> {
+        let exact = binding(\.glassTint)
+        return Binding(get: { exact.wrappedValue }, set: { exact.wrappedValue = ($0 * 100).rounded() / 100 })
+    }
+
+    /// Shows what macOS says after the change, because it can refuse or ask the user first.
+    var startsAtLogin: Binding<Bool> {
+        Binding(get: { state.startsAtLogin }, set: { _ in
+            state.onToggleStartAtLogin()
+            state.startsAtLogin = state.readStartsAtLogin()
+        })
+    }
+
+    var body: some View {
+        Form {
+            if let problem = store.problem {
+                Section {
+                    Label {
+                        Text("There's a problem in settings.json")
+                        Text(problem + "\n\nYou can change these settings again when the file is fixed.")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }
+            }
+            Group {
+                Section {
+                    Picker("Model", selection: binding(\.model)) {
+                        ForEach(ClaudeModel.allCases) { Text($0.name).tag($0) }
+                    }
+                    Toggle(isOn: binding(\.saveChats)) {
+                        Text("Save recent chats")
+                        if !store.settings.saveChats {
+                            Text("Saved chats stay on this Mac until you choose Recent Chats > Clear Recent Chats from the menu bar icon.")
+                        }
+                    }
+                }
+                Section {
+                    Slider(value: binding(\.textSize), in: AsideCore.Settings.textSizes, step: 1) {
+                        Text("Text size")
+                    } minimumValueLabel: {
+                        Text("A").font(.system(size: 11)).accessibilityLabel("Small")
+                    } maximumValueLabel: {
+                        Text("A").font(.system(size: 20)).accessibilityLabel("Large")
+                    }
+                    Slider(value: glassTint, in: 0...1) {
+                        Text("Glass tint")
+                    } minimumValueLabel: {
+                        Text("Clear")
+                    } maximumValueLabel: {
+                        Text("Solid")
+                    }
+                    Toggle("Typing animation", isOn: binding(\.typingAnimation))
+                }
+                Section {
+                    LabeledContent {
+                        Text(store.settings.shortcut.title)
+                        Button("Change…") { state.onChangeShortcut() }
+                    } label: {
+                        Text("Shortcut")
+                        if state.refusedShortcut == store.settings.shortcut {
+                            Text("This shortcut doesn't work. Another app may be using it.")
+                        }
+                    }
+                }
+            }
+            // A change could not be saved, or would replace what the user is still fixing.
+            .disabled(store.problem != nil)
+            Section {
+                Toggle("Start at login", isOn: startsAtLogin)
+            } footer: {
+                HStack {
+                    Spacer()
+                    Button("Open settings.json") { state.onOpenFile() }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
