@@ -68,7 +68,7 @@ final class BoxController {
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
         guard let turn = finished.last(where: { !$0.answer.isEmpty }) else { return }
-        state.copier.copy(turn.answer, id: "\(turn.id)")
+        state.copier.copy(answer: turn.answer, id: "\(turn.id)")
     }
 
     private func follow(_ steps: [AnswerStep]) {
