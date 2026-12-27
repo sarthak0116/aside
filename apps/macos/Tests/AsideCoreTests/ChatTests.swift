@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import ImageIO
 import Testing
@@ -12,8 +13,11 @@ struct ChatTests {
     result() { echo '{"type":"result","is_error":'"$1"',"terminal_reason":"'"$2"'","result":"'"$3"'"}'; }
     while read -r line; do
       case "$line" in
-        *interrupt*) text late; result true aborted_streaming "" ;;
-        *set_model*) ;;
+        *interrupt*) [ "$silent" ] || { text late; result true aborted_streaming ""; } ;;
+        *set_model*) echo '{"type":"control_response"}' ;;
+        *'our chat so far'*'our chat so far'*|*hang*hang*|*noisy*noisy*) text repeated; result false completed repeated ;;
+        *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
+        *silent*) silent=1 ;;
         *hang*) text partial ;;
         *logout*) echo '{"type":"assistant","error":"authentication_failed"}'; result true api_error "Not logged in" ;;
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
@@ -22,18 +26,20 @@ struct ChatTests {
         *'"document"'*'why?'*) text read; result false completed read ;;
         *'our chat so far'*'no longer available: an image.'*) text noted; result false completed noted ;;
         *'<selection-'*'error 42'*'why?'*) text explained; result false completed explained ;;
-        *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
         *crash*) exit 1 ;;
+        *outdated*) exec >&-; sleep 0.1; printf "warning\nerror: unknown option '--tools'\n\n" >&2; exit 1 ;;
+        *noisy*) yes noise | head -n 50000 >&2; text partial; echo 'the reason' >&2; exit 1 ;;
+        *helper*) sleep 8 >/dev/null & echo 'the reason' >&2; exit 1 ;;
         *) text Can; text berra; result false completed Canberra ;;
       esac
     done
     """#
 
-    private func makeChat() throws -> Chat {
+    private func makeChat(slowDelay: TimeInterval = 20) throws -> Chat {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Self.fakeClaude.write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
-        return Chat(findClaude: { file })
+        return Chat(slowDelay: slowDelay, findClaude: { file })
     }
 
     private func wait(for condition: () -> Bool) async throws {
@@ -58,6 +64,66 @@ struct ChatTests {
         #expect(chat.turns.isEmpty)
     }
 
+    @Test func bringsBackTheLastChatAndRemindsClaudeOnce() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        #expect(chat.turns.isEmpty)
+        // Starting a process changes this, so it shows whether New Chat's process is used again.
+        let startedAt = chat.startedAt
+        chat.bringBackLastChat()
+        #expect(chat.lastChat.isEmpty)
+        for question in ["next", "again"] {
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+        }
+        #expect(chat.turns.map(\.question) == ["hello", "next", "again"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded", "Canberra"])
+        #expect(chat.startedAt == startedAt)
+    }
+
+    @Test func newChatStopsTheAnswerItKeeps() async throws {
+        let chat = try makeChat()
+        chat.send("hang")
+        try await wait { chat.turns[0].answer == "partial" }
+        chat.startNewChat(shownCount: 4)
+        chat.bringBackLastChat()
+        #expect(!chat.isAnswering)
+        #expect(chat.turns[0].wasStopped)
+        #expect(chat.turns[0].answer == "part")
+    }
+
+    @Test func keepsTheLastChatUntilTheNextQuestion() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        // An empty chat must not replace it, and neither must an empty question.
+        chat.startNewChat()
+        chat.send(" ")
+        #expect(chat.lastChat.map(\.question) == ["hello"])
+        chat.send("next")
+        #expect(chat.lastChat.isEmpty)
+        chat.bringBackLastChat()
+        #expect(chat.turns.map(\.question) == ["next"])
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[0].answer == "Canberra")
+    }
+
+    @Test func bringsBackTheLastChatOnANewDay() async throws {
+        let chat = try makeChat()
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.startNewChat()
+        chat.startedAt = .distantPast
+        chat.bringBackLastChat()
+        #expect(Calendar.current.isDateInToday(chat.startedAt))
+        chat.send("next")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
+    }
+
     @Test func stopKeepsPartialAnswerAndDropsLateText() async throws {
         let chat = try makeChat()
         chat.send("hang")
@@ -76,6 +142,12 @@ struct ChatTests {
             ("logout", Problem.loggedOut),
             ("offline", .offline),
             ("crash", .other("Claude stopped unexpectedly.")),
+            // The reason arrives after the normal output has ended.
+            ("outdated", .other("Claude stopped unexpectedly.\nerror: unknown option '--tools'")),
+            // More than a pipe can hold, so `claude` would wait forever if nobody read it.
+            ("noisy", .other("Claude stopped unexpectedly.\nthe reason")),
+            // A helper keeps the error output open after `claude` has quit.
+            ("helper", .other("Claude stopped unexpectedly.\nthe reason")),
         ] {
             let chat = try makeChat()
             chat.send(question)
@@ -102,6 +174,21 @@ struct ChatTests {
         #expect(chat.turns.map(\.answer) == ["Canberra", "", "reminded", "Canberra"])
     }
 
+    @Test func retryAfterACrashRemindsClaudeOnce() async throws {
+        let chat = try makeChat()
+        for question in ["hello", "noisy"] {
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+        }
+        #expect(chat.turns[1].answer == "partial")
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        chat.send("hello again")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["hello", "noisy", "hello again"])
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded", "Canberra"])
+    }
+
     @Test func reminderKeepsTheNewestTurns() {
         var turns = ["first", "second", "third"].map { Turn(question: $0) }
         for index in turns.indices { turns[index].answer = "answer" }
@@ -118,6 +205,68 @@ struct ChatTests {
         chat.retry()
         #expect(chat.turns.count == 1)
         #expect(chat.turns[0].problem == nil)
+    }
+
+    @Test func saysWhenClaudeIsSilentUntilItsNextOutput() async throws {
+        let chat = try makeChat(slowDelay: 0.1)
+        var changes: [Bool] = []
+        let subscription = chat.$isSlow.sink { changes.append($0) }
+        defer { subscription.cancel() }
+        chat.send("silent")
+        try await wait { chat.isSlow }
+        // Makes the fake print a line that Aside does not need.
+        chat.model = .opus
+        try await wait { changes == [false, true, false, true] }
+        #expect(chat.isAnswering)
+    }
+
+    @Test func isNeverSlowAfterTheAnswerEnds() async throws {
+        var chats: [Chat] = []
+        for question in ["hello", "crash", "offline"] {
+            let chat = try makeChat(slowDelay: 0.1)
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+            chats.append(chat)
+        }
+        for end in [{ $0.stop(shownCount: 0) }, { $0.startNewChat() }] as [(Chat) -> Void] {
+            for waitsForNotice in [false, true] {
+                let chat = try makeChat(slowDelay: 0.1)
+                chat.send("silent")
+                if waitsForNotice { try await wait { chat.isSlow } }
+                end(chat)
+                chats.append(chat)
+            }
+        }
+        #expect(chats.allSatisfy { !$0.isSlow })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(chats.allSatisfy { !$0.isSlow })
+    }
+
+    @Test func retryWhenSlowAsksANewProcess() async throws {
+        let chat = try makeChat(slowDelay: 0.1)
+        chat.send("hello")
+        try await wait { !chat.isAnswering }
+        chat.send("hang")
+        try await wait { chat.isSlow && chat.turns[1].answer == "partial" }
+        chat.retry()
+        #expect(!chat.isSlow)
+        try await wait { !chat.isAnswering }
+        chat.send("hello again")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["hello", "hang", "hello again"])
+        // The new process hears the earlier turns once, without the unfinished answer.
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded", "Canberra"])
+    }
+
+    @Test func retryWorksWhenAStoppedQuestionNeverEnds() async throws {
+        let chat = try makeChat(slowDelay: 0.1)
+        chat.send("silent")
+        chat.stop(shownCount: 0)
+        chat.send("hello")
+        try await wait { chat.isSlow }
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["", "Canberra"])
     }
 
     @Test func reportsMissingClaude() throws {

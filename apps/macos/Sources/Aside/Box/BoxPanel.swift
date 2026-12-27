@@ -3,6 +3,7 @@ import AppKit
 /// A floating window that takes typing without making Aside the active app.
 final class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
+    var lastQuestion: () -> String? = { nil }
     let dropTarget = DropTarget()
     private let glass = NSGlassEffectView()
 
@@ -58,7 +59,7 @@ final class BoxPanel: NSPanel {
         // Esc and Return belong to the input method while it is composing a word.
         if editor?.hasMarkedText() == true { return false }
 
-        let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53
+        let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53, upArrow: UInt16 = 126
         switch event.keyCode {
         case escapeKey:
             orderOut(nil)
@@ -72,8 +73,20 @@ final class BoxPanel: NSPanel {
                 DispatchQueue.main.async { self.onSubmit() }
             }
             return true
+        case upArrow:
+            guard let editor else { return false }
+            return Self.bringBack(lastQuestion(), in: editor, modifiers: event.modifierFlags)
         default:
             return false
         }
+    }
+
+    /// Fills an empty input with the last question, so it can be corrected without typing it again.
+    static func bringBack(_ question: String?, in editor: NSTextView, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard let question, editor.isEditable, editor.string.isEmpty,
+              modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
+        // Inserting it like typed text updates the draft and leaves the cursor at the end.
+        editor.insertText(question, replacementRange: editor.selectedRange())
+        return true
     }
 }

@@ -101,8 +101,10 @@ struct BoxView: View {
                         turn: turn,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
+                        isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         isFinished: turn.id != chat.turns.last?.id || !chat.isAnswering,
+                        isLast: turn.id == chat.turns.last?.id,
                         copier: state.copier,
                         onRetry: chat.retry
                     )
@@ -174,7 +176,14 @@ struct BoxView: View {
                 .font(.system(size: state.textSize + 1))
                 .lineLimit(1...5)
                 .focused($isInputFocused)
-            if !chat.turns.isEmpty { newChatButton }
+            if !chat.turns.isEmpty {
+                iconButton("square.and.pencil", "New Chat", help: "New Chat (Cmd+N)", action: onNewChat)
+            } else if !chat.lastChat.isEmpty {
+                iconButton("arrow.uturn.backward", "Bring Back Last Chat", help: "Bring Back Last Chat (Cmd+Shift+T)") {
+                    chat.bringBackLastChat()
+                    state.openCount += 1
+                }
+            }
             modelPicker
             sendButton
         }
@@ -199,17 +208,19 @@ struct BoxView: View {
         .accessibilityLabel("Add Files")
     }
 
-    private var newChatButton: some View {
-        Button(action: onNewChat) {
-            Image(systemName: "square.and.pencil")
+    private func iconButton(
+        _ symbol: String, _ label: String, help: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("New Chat (Cmd+N)")
-        .accessibilityLabel("New Chat")
+        .help(help)
+        .accessibilityLabel(label)
     }
 
     private var modelPicker: some View {
