@@ -115,6 +115,10 @@ struct SettingsView: View {
                             Text("Saved chats stay on this Mac until you choose Recent Chats > Clear Recent Chats from the menu bar icon.")
                         }
                     }
+                    Toggle(isOn: binding(\.hideInScreenshots)) {
+                        Text("Hide in screenshots")
+                        Text("Also in recordings and shared screens. Some apps may still show the box, so test yours first. After you turn this off, quit Aside and open it again.")
+                    }
                 }
                 Section {
                     Slider(value: binding(\.textSize), in: AsideCore.Settings.textSizes, step: 1) {

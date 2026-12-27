@@ -73,10 +73,16 @@ final class BoxController {
         }
     }
 
+    /// Every window that can show a part of the chat.
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel] }
+
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
         state.textSize = settings.textSize
         state.glassTint = settings.glassTint
+        // Never set back, because macOS 27 then ignores the next `.none`, and the box would be in screenshots although the
+        // setting is on. Turning it off works from the next launch.
+        if settings.hideInScreenshots { windows.forEach { $0.sharingType = .none } }
         (width, height) = (settings.width, settings.height)
         if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }
     }
