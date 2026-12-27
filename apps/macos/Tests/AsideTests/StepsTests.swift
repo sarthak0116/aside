@@ -36,12 +36,12 @@ struct StepsTests {
         #expect(closeCount == 1)
     }
 
-    @Test func growsDownwards() {
+    @Test func growsUpwards() {
         let panel = StepsPanel(content: NSView())
-        panel.box.origin = NSPoint(x: -10_000, y: 500 - panel.box.height)
-        panel.resize(to: 70)
+        panel.box.origin = NSPoint(x: -10_000, y: 500)
+        panel.grow(to: 70)
         #expect(panel.box.height == 70)
-        #expect(panel.box.maxY == 500)
+        #expect(panel.box.minY == 500)
     }
 
     /// The panel is off screen here, and it refuses the keyboard, so this does not disturb the user.

@@ -30,7 +30,7 @@ final class ReadingPosition: ObservableObject {
         isFollowing = false
         // Keep the last line in view, so the reader does not lose their place.
         let next = min(visible.minY + visibleHeight - 32, contentHeight - visibleHeight)
-        withAnimation(Motion.isReduced ? nil : Motion.moving) { position.scrollTo(y: next) }
+        withAnimation(Motion.isReduced ? nil : Motion.scrolling) { position.scrollTo(y: next) }
     }
 
     private func follow() {
@@ -51,10 +51,10 @@ final class ReadingPosition: ObservableObject {
         guard abs(change) > 0.5 else { return }
         guard Motion.isLarge(change), !Motion.isReduced else { return position.scrollTo(y: target) }
         isGliding = true
-        withAnimation(Motion.moving) { position.scrollTo(y: target) }
+        withAnimation(Motion.scrolling) { position.scrollTo(y: target) }
         // SwiftUI drops a second scroll during an animated one, so follow again a few frames after it. Its own
         // completion does not help, because that comes at once.
-        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.move + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.scroll + 0.05) { [weak self] in
             self?.isGliding = false
             self?.follow()
         }

@@ -6,7 +6,6 @@ class BoxPanel: NSPanel {
     var lastQuestion: () -> String? = { nil }
     let dropTarget = DropTarget()
     private let glass = NSGlassEffectView()
-    private static let overshoot: CGFloat = 1.04
     /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
     private static let room: CGFloat = 14
 
@@ -67,14 +66,16 @@ class BoxPanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.openDelay) { self.alphaValue = 1 }
     }
 
-    /// Pops up from the centre and goes slightly too far, like a macOS alert but faster. Only the picture moves,
+    /// Pops up from the Dock and goes slightly too far, like a macOS alert but faster. Only the picture moves,
     /// so the box takes typing at once, and an interrupted animation cannot leave it at the wrong size.
     func playOpening(reduceMotion: Bool = Motion.isReduced) {
         guard !reduceMotion, let layer = glass.layer else { return }
-        let centre = CATransform3DMakeTranslation(layer.bounds.midX, layer.bounds.midY, 0)
+        let bottom = CATransform3DMakeTranslation(layer.bounds.midX, 0, 0)
+        // A tall box has less room to be too big in.
+        let largest = min(1.04, 1 + Self.room / layer.bounds.height)
         let pop = CAKeyframeAnimation(keyPath: "transform")
-        pop.values = [0.3, Self.overshoot, 1].map { (scale: CGFloat) in
-            CATransform3DConcat(CATransform3DInvert(centre), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), centre))
+        pop.values = [0.3, largest, 1].map { (scale: CGFloat) in
+            CATransform3DConcat(CATransform3DInvert(bottom), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), bottom))
         }
         pop.keyTimes = [0, 0.6, 1]
         pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
@@ -82,6 +83,14 @@ class BoxPanel: NSPanel {
         pop.duration = Motion.open
         pop.fillMode = .backwards
         layer.add(pop, forKey: "opening")
+    }
+
+    /// Keeps the bottom edge still, so the input does not move, unless the top would leave the screen.
+    func grow(to height: CGFloat) {
+        var new = box
+        new.size.height = height
+        if let area = screen?.visibleFrame, new.maxY > area.maxY { new.origin.y = max(area.minY, area.maxY - height) }
+        box = new
     }
 
     // Borderless windows refuse typing unless they say otherwise.

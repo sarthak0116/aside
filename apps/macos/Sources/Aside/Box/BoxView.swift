@@ -16,7 +16,7 @@ final class BoxState: ObservableObject {
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onAddFiles: () -> Void = {}
-    /// Where the text in the input starts.
+    /// Where the text in the input starts, measured from the bottom left of the box, which does not move.
     var inputOrigin = CGPoint.zero
     @Published private(set) var flight = Flight()
 
@@ -221,7 +221,10 @@ struct BoxView: View {
                 .focused($isInputFocused)
                 .modifier(PromptFade(animatableData: state.flight.progress, isEmpty: state.draft.isEmpty))
                 .followsFlight(state.flight)
-                .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .named(Self.space)).origin }) { state.inputOrigin = $0 }
+                .onGeometryChange(for: CGPoint.self, of: { input in
+                    let origin = input.frame(in: .named(Self.space)).origin
+                    return CGPoint(x: origin.x, y: origin.y - (input.bounds(of: .named(Self.space))?.height ?? 0))
+                }) { state.inputOrigin = $0 }
                 // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
                 .padding(.vertical, 2)
             if !chat.turns.isEmpty {

@@ -17,12 +17,14 @@ final class StepsController {
         panel.onClose = onClose
         steps.onStep = { [panel] in panel.announce($0) }
         // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
-        steps.onHeightChange = { [panel] height in DispatchQueue.main.async { panel.resize(to: height) } }
+        steps.onHeightChange = { [panel] height in
+            DispatchQueue.main.async { if height > 0, height != panel.box.height { panel.grow(to: height) } }
+        }
     }
 
     /// Opens where the box is, so the box seems to shrink.
     func open(_ steps: [AnswerStep], at box: NSRect) {
-        panel.open(at: NSPoint(x: box.minX, y: box.maxY))
+        panel.open(at: box.origin)
         self.steps.start(steps)
     }
 
@@ -37,10 +39,10 @@ final class StepsPanel: BoxPanel {
     /// Only opening takes the keyboard, as the box had it already. This lets Esc work until the user clicks an app.
     override var canBecomeKey: Bool { isOpening }
 
-    func open(at topLeft: NSPoint) {
+    func open(at corner: NSPoint) {
         // Aside is never the active app, so its tooltips would stay hidden.
         allowsToolTipsWhenApplicationIsInactive = true
-        box.origin = NSPoint(x: topLeft.x, y: topLeft.y - box.height)
+        box.origin = corner
         isOpening = true
         makeKeyAndOrderFront(nil)
         isOpening = false
@@ -50,13 +52,6 @@ final class StepsPanel: BoxPanel {
         let escapeKey: UInt16 = 53
         if event.type == .keyDown, event.keyCode == escapeKey { return onClose() }
         super.sendEvent(event)
-    }
-
-    /// Keeps the top edge still, unless the panel would run off the bottom of the screen.
-    func resize(to height: CGFloat) {
-        guard height > 0, height != box.height else { return }
-        let lowest = screen?.visibleFrame.minY ?? -.infinity
-        box = NSRect(x: box.minX, y: max(box.maxY - height, lowest), width: box.width, height: height)
     }
 }
 
