@@ -14,9 +14,9 @@ struct HiddenWindowsTests {
 
     /// Turning it off and on again must not show the box while the setting is on.
     @Test(arguments: [([false], false), ([true], true), ([false, true, false, true], true)])
-    func hidesTheBoxItsStepsAndItsTips(changes: [Bool], isHiddenAtTheEnd: Bool) async throws {
+    func hidesTheBoxItsStepsItsTipsAndItsModels(changes: [Bool], isHiddenAtTheEnd: Bool) async throws {
         let controller = BoxController(chat: Chat(findClaude: { nil }))
-        #expect(controller.windows.count == 3)
+        #expect(controller.windows.count == 4)
         for window in controller.windows {
             window.alphaValue = 0
             window.orderFrontRegardless()

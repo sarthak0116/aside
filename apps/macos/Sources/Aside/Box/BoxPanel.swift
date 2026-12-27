@@ -10,6 +10,10 @@ class BoxPanel: NSPanel {
     var onEdit: () -> Bool = { false }
     /// Returns true if Esc ended something in the box, so the box stays open.
     var onEscape: () -> Bool = { false }
+    /// Gets keys and clicks first. Returns true if nothing else should get them.
+    var onEvent: (NSEvent) -> Bool = { _ in false }
+    /// The box closed, or the user went on in another window.
+    var onLeave: () -> Void = {}
     let dropTarget = DropTarget()
     /// While the user changes the height: the box before that, and how much of the change happens at its bottom edge,
     /// from 0 to 1.
@@ -106,11 +110,20 @@ class BoxPanel: NSPanel {
 
     override func orderOut(_ sender: Any?) {
         onUse()
+        onLeave()
         super.orderOut(sender)
     }
 
+    override func resignKey() {
+        super.resignKey()
+        onLeave()
+    }
+
     override func sendEvent(_ event: NSEvent) {
-        if [.keyDown, .leftMouseDown].contains(event.type) { onUse() }
+        if [.keyDown, .leftMouseDown].contains(event.type) {
+            onUse()
+            if onEvent(event) { return }
+        }
         if event.type == .keyDown, handle(event) { return }
         super.sendEvent(event)
     }

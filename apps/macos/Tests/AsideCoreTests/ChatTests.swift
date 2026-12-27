@@ -15,6 +15,7 @@ struct ChatTests {
     while read -r line; do
       case "$line" in
         *interrupt*) [ "$silent" ] || { text late; result true aborted_streaming ""; } ;;
+        *'"initialize"'*) echo '{"type":"control_response","response":{"response":{"models":[{"value":"opus","displayName":"Opus 5.6"}]}}}' ;;
         *set_model*) echo '{"type":"control_response"}' ;;
         *'our chat so far'*'our chat so far'*|*hang*hang*|*noisy*noisy*) text repeated; result false completed repeated ;;
         *'our chat so far'*Canberra*) text reminded; result false completed reminded ;;
@@ -72,6 +73,14 @@ struct ChatTests {
         try await wait { !chat.isAnswering }
         #expect(chat.turns.map(\.question) == ["capital of australia?", "again"])
         #expect(chat.turns.map(\.answer) == ["Canberra", "Canberra"])
+    }
+
+    @Test func learnsTheVersionsOfTheModels() async throws {
+        let chat = try makeChat()
+        #expect(chat.name(of: .opus) == "Opus")
+        chat.prepare()
+        try await wait { chat.name(of: .opus) == "Opus 5.6" }
+        #expect(chat.name(of: .sonnet) == "Sonnet")
     }
 
     @Test func searchesUntilTheFirstWordsArrive() async throws {

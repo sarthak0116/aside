@@ -72,6 +72,7 @@ struct BoxView: View {
     @ObservedObject var state: BoxState
     @ObservedObject var typewriter: Typewriter
     @ObservedObject var reader: ReadingPosition
+    @ObservedObject var menu: ModelMenu
     let onNewChat: () -> Void
     let onStop: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
@@ -261,7 +262,7 @@ struct BoxView: View {
                     state.openCount += 1
                 }
             }
-            modelPicker
+            modelButton
             sendButton
         }
         .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
@@ -273,26 +274,30 @@ struct BoxView: View {
         return "Ask about \(attachments.count == 1 ? first.shortName : "\(attachments.count) files")…"
     }
 
-    private var modelPicker: some View {
-        Menu {
-            Picker("Model", selection: $chat.model) {
-                ForEach(ClaudeModel.allCases) { Label("\($0.name), \($0.purpose)", systemImage: $0.symbol).tag($0) }
+    private var modelButton: some View {
+        let name = chat.name(of: chat.model)
+        return Button(action: menu.toggle) {
+            HStack(spacing: 4) {
+                Text(name)
+                    .font(.system(size: 12, weight: .medium))
+                    .contentTransition(.numericText())
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                    .rotationEffect(.degrees(menu.isOpen ? 180 : 0))
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            Image(systemName: chat.model.symbol)
-                .font(.system(size: 13, weight: .medium))
-                .contentTransition(.symbolEffect(.replace, options: .speed(2)))
-                .frame(width: 24, height: 24)
-                .contentShape(.rect)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .frame(height: 24)
+            .contentShape(.rect)
         }
-        .menuStyle(.button)
         .buttonStyle(HoverStyle(lightsUp: false))
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .tip("Model: \(chat.model.name)")
-        .accessibilityLabel("Model: \(chat.model.name)")
+        .animation(Motion.isReduced ? nil : Motion.moving, value: name)
+        .animation(Motion.isReduced ? nil : Motion.moving, value: menu.isOpen)
+        .onGeometryChange(for: CGRect.self, of: { $0.placeInBox }) { menu.button = $0 }
+        .tip("Choose Model")
+        .accessibilityLabel("Model: \(name)")
     }
 
     private var sendButton: some View {

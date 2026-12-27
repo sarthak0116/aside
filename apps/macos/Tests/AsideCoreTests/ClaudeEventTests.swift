@@ -16,6 +16,13 @@ struct ClaudeEventTests {
         #expect(event("not json") == nil)
     }
 
+    /// "default" is another name for one of the others, and older versions have their full name as value.
+    @Test func readsTheNamesOfTheModels() {
+        #expect(event(#"{"type":"control_response","response":{"subtype":"success","response":{"models":[{"value":"default","displayName":"Default (recommended)"},{"value":"opus","displayName":"Opus 5.6"},{"value":"haiku","displayName":"Haiku 5.5"},{"value":"claude-opus-5-5","displayName":"Opus 5.5"}]}}}"#)
+            == .modelNames([.opus: "Opus 5.6", .haiku: "Haiku 5.5"]))
+        #expect(event(#"{"type":"control_response","response":{"subtype":"success"}}"#) == nil)
+    }
+
     @Test func readsSearch() {
         #expect(event(#"{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","name":"WebSearch"}}}"#) == .searching)
     }
