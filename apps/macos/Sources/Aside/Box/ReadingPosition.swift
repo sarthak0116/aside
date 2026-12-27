@@ -17,6 +17,7 @@ final class ReadingPosition: ObservableObject {
     }
     private var isFollowing = true
     private var isScrollPending = false
+    private var isGliding = false
 
     func startTurn() { isFollowing = true }
 
@@ -43,10 +44,18 @@ final class ReadingPosition: ObservableObject {
     }
 
     private func scrollToTarget() {
-        guard isFollowing, visible.height > 0 else { return }
+        guard isFollowing, !isGliding, visible.height > 0 else { return }
         let change = target - visible.minY
         guard abs(change) > 0.5 else { return }
-        withAnimation(Motion.isReduced || !Motion.isLarge(change) ? nil : Motion.moving) { position.scrollTo(y: target) }
+        guard Motion.isLarge(change), !Motion.isReduced else { return position.scrollTo(y: target) }
+        isGliding = true
+        withAnimation(Motion.moving) { position.scrollTo(y: target) }
+        // SwiftUI drops a second scroll during an animated one, so follow again a few frames after it. Its own
+        // completion does not help, because that comes at once.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.move + 0.05) { [weak self] in
+            self?.isGliding = false
+            self?.follow()
+        }
     }
 
     private var target: CGFloat {
