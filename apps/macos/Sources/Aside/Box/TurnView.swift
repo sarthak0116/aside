@@ -5,11 +5,14 @@ import SwiftUI
 /// One question in a bubble on the right, with its answer or problem below on the left.
 struct TurnView: View {
     let turn: Turn
+    let onFollow: ([AnswerStep]) -> Void
     /// The part of the answer typed out so far.
     let answer: String
     let status: String?
+    let isSlow: Bool
     let textSize: Double
     let isFinished: Bool
+    let isLast: Bool
     let copier: Copier
     let onRetry: () -> Void
 
@@ -36,34 +39,36 @@ struct TurnView: View {
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
                 switch block {
                 case .text(let text):
-                    Text(Self.format(text)).font(.system(size: textSize)).lineSpacing(3)
+                    AnswerText(text: text, textSize: textSize)
+                // This may become a drawing, so do not show an empty code block first.
+                case .code(let language, "") where "svg".hasPrefix(language): EmptyView()
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
+                case .drawing(let svg, let isComplete):
+                    DrawingView(
+                        svg: isComplete ? svg : nil, isFinished: isFinished && answer == turn.answer,
+                        textSize: textSize, id: "\(turn.id)-\(index)", copier: copier
+                    )
                 }
             }
-            if let status {
+            if isSlow {
+                SlowView(textSize: textSize, onRetry: onRetry)
+            } else if let status {
                 Text(status).font(.system(size: textSize)).foregroundStyle(Color(nsColor: .labelColor))
             }
-            if isFinished, !turn.answer.isEmpty {
-                CopyButton(text: turn.answer, id: "\(turn.id)", textSize: textSize, copier: copier)
+            if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil {
+                CopyButton(id: "\(turn.id)", textSize: textSize, copier: copier) { copier.copy(answer: turn.answer, id: "\(turn.id)") }
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
+                    .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
+                    // After a problem, the button below the answer does the same.
+                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
             }
             if let problem = turn.problem {
-                ProblemView(problem: problem, textSize: textSize, onRetry: onRetry)
+                ProblemView(problem: problem, textSize: textSize, showsAction: isLast, onRetry: onRetry)
             }
         }
         .textSelection(.enabled)
-    }
-
-    /// Links are underlined in the text colour, because blue is hard to read on glass.
-    private static func format(_ text: String) -> AttributedString {
-        var result = AnswerBlock.format(text)
-        for run in result.runs where run.link != nil {
-            result[run.range].foregroundColor = Color(nsColor: .labelColor)
-            result[run.range].underlineStyle = .single
-        }
-        return result
     }
 }
 
@@ -79,7 +84,7 @@ private struct CodeView: View {
             HStack {
                 Text(language).foregroundStyle(Color(nsColor: .labelColor))
                 Spacer()
-                CopyButton(text: code, id: id, textSize: textSize, copier: copier)
+                CopyButton(id: id, textSize: textSize, copier: copier) { copier.copy(code, id: id) }
                     .padding(.vertical, -5)
             }
             .font(.system(size: textSize - 2, weight: .medium))
@@ -97,6 +102,8 @@ private struct CodeView: View {
 private struct ProblemView: View {
     let problem: Problem
     let textSize: Double
+    /// Only the newest question can be asked again.
+    let showsAction: Bool
     let onRetry: () -> Void
 
     var body: some View {
@@ -107,18 +114,22 @@ private struct ProblemView: View {
             }
             .font(.system(size: textSize))
             Spacer(minLength: 0)
-            Button(action: act) {
-                Text(actionTitle)
-                    .font(.system(size: textSize - 2, weight: .medium))
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .padding(.horizontal, 11)
-                    .frame(height: 26)
-                    .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
-                    .contentShape(.capsule)
-            }
-            .buttonStyle(.plain)
+            if showsAction { actionButton }
         }
         .padding(.top, 4)
+    }
+
+    private var actionButton: some View {
+        Button(action: act) {
+            Text(actionTitle)
+                .font(.system(size: textSize - 2, weight: .medium))
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .padding(.horizontal, 11)
+                .frame(height: 26)
+                .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
     }
 
     private var actionTitle: String {

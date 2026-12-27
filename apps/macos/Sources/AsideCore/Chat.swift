@@ -34,8 +34,14 @@ public final class Chat: ObservableObject {
     @Published public private(set) var turns: [Turn] = [] {
         didSet { if let first = turns.first { chatID = first.chatID } }
     }
-    @Published public private(set) var isAnswering = false
+    @Published public private(set) var isAnswering = false {
+        didSet { restartWait() }
+    }
+    /// True when `claude` has been silent for a while, so it may be stuck.
+    @Published public private(set) var isSlow = false
     @Published public private(set) var isSearching = false
+    /// The chat that New Chat cleared. Kept only in memory, and only until the next question.
+    @Published public private(set) var lastChat: [Turn] = []
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
     }
@@ -51,16 +57,26 @@ public final class Chat: ObservableObject {
 
     /// Follows the turns, and stays the same while `retry` replaces the only one.
     private var chatID = UUID()
+    private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
     private var process: ClaudeProcess?
-    private var startedAt = Date.now
+    /// Not private, so a test can move it to another day.
+    var startedAt = Date.now
     /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
     private var needsReminder = false
+    /// The turn that `retry` asked again. Its answer comes back if the new attempt fails.
+    private(set) var replaced: Turn?
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
+    private var wait: DispatchWorkItem?
 
-    public init(model: ClaudeModel = .sonnet, findClaude: @escaping () -> URL? = { ClaudeLocator.find() }) {
+    public init(
+        model: ClaudeModel = .sonnet,
+        slowDelay: TimeInterval = 20,
+        findClaude: @escaping () -> URL? = { ClaudeLocator.find() }
+    ) {
         self.model = model
+        self.slowDelay = slowDelay
         self.findClaude = findClaude
     }
 
@@ -122,6 +138,7 @@ public final class Chat: ObservableObject {
         self.quote = nil
         self.attachments = []
         refusal = nil
+        replaced = nil
         ask(question, about: quote, attachments)
     }
 
@@ -129,6 +146,7 @@ public final class Chat: ObservableObject {
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
+        lastChat = []
 
         let reminder = needsReminder ? Self.reminder(of: turns) : ""
         let turn = Turn(question: question, quote: quote, attachments: attachments, chatID: chatID)
@@ -144,13 +162,29 @@ public final class Chat: ObservableObject {
         needsReminder = false
     }
 
-    /// Asks the last question again after a problem.
+    /// Asks the last question again, also when `claude` is slow. The new answer replaces the old one.
     public func retry() {
-        guard !isAnswering, let last = turns.last, last.problem != nil else { return }
-        let needsRestart = last.problem == .loggedOut
+        guard let last = turns.last, isSlow || !isAnswering else { return }
+        // A silent attempt is not worth keeping, but the answer it was to replace is.
+        if !isSlow { replaced = last }
         turns.removeLast()
-        if needsRestart { quit() }
+        // A new process does not know the old answer, so it cannot repeat it or refer to it.
+        quit()
         ask(last.question, about: last.quote, last.attachments)
+        bringBackReplaced()
+    }
+
+    /// Shows the old answer again if the new attempt ended with a problem, or was stopped before it had any text.
+    private func bringBackReplaced() {
+        guard !isAnswering, var old = replaced else { return }
+        // Forget it now, or it could come back in another chat.
+        replaced = nil
+        guard !old.answer.isEmpty, let last = turns.last,
+              last.problem != nil || last.wasStopped && last.answer.isEmpty else { return }
+        old.problem = last.problem
+        turns[turns.count - 1] = old
+        // This process does not know the old answer. The next one gets it in the reminder.
+        quit()
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -159,6 +193,7 @@ public final class Chat: ObservableObject {
         turns[index].answer = String(turns[index].answer.prefix(shownCount))
         turns[index].wasStopped = true
         stop()
+        bringBackReplaced()
     }
 
     private func stop() {
@@ -168,8 +203,10 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
-    public func startNewChat() {
-        stop(shownCount: .max)
+    /// Clears the chat, but keeps it for `bringBackLastChat`. An unfinished answer is stopped first.
+    public func startNewChat(shownCount: Int = .max) {
+        stop(shownCount: shownCount)
+        if !turns.isEmpty { lastChat = turns }
         quit()
         turns = []
         chatID = UUID()
@@ -182,10 +219,21 @@ public final class Chat: ObservableObject {
         start()
     }
 
+    /// Undoes New Chat.
+    public func bringBackLastChat() {
+        guard !lastChat.isEmpty else { return }
+        // The box may have stayed open since yesterday.
+        prepare()
+        turns = lastChat
+        lastChat = []
+        needsReminder = true
+    }
+
     /// Shows an older chat. `claude` hears about it with the next question.
     public func open(_ turns: [Turn], shownCount: Int) {
-        stop(shownCount: shownCount)
-        startNewChat()
+        // The chat that New Chat cleared still has its files.
+        if let last = lastChat.first, last.chatID == turns.first?.chatID { return bringBackLastChat() }
+        startNewChat(shownCount: shownCount)
         self.turns = turns
         needsReminder = true
     }
@@ -198,6 +246,16 @@ public final class Chat: ObservableObject {
         isSearching = false
     }
 
+    /// Any output shows that `claude` still works, so the wait starts again from there.
+    private func restartWait() {
+        wait?.cancel()
+        if isSlow { isSlow = false }
+        guard isAnswering else { return }
+        let work = DispatchWorkItem { [weak self] in self?.isSlow = true }
+        wait = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + slowDelay, execute: work)
+    }
+
     private func start() {
         guard let executable = findClaude() else { return }
         needsReminder = !turns.isEmpty
@@ -205,6 +263,10 @@ public final class Chat: ObservableObject {
         process = try? ClaudeProcess(
             executable: executable,
             model: model,
+            onOutput: { [weak self] in
+                guard let self, $0 === process else { return }
+                restartWait()
+            },
             onEvent: { [weak self] in self?.handle($1, from: $0) },
             onExit: { [weak self] in self?.handleExit(of: $0) }
         )
@@ -253,13 +315,16 @@ public final class Chat: ObservableObject {
             isAnswering = false
             isSearching = false
         }
+        bringBackReplaced()
     }
 
     private func handleExit(of sender: ClaudeProcess) {
         guard sender === process else { return }
         if isAnswering, let index = turns.indices.last, turns[index].problem == nil {
-            turns[index].problem = .other("Claude stopped unexpectedly.")
+            let message = ["Claude stopped unexpectedly.", sender.lastError].compactMap { $0 }
+            turns[index].problem = .other(message.joined(separator: "\n"))
         }
         quit()
+        bringBackReplaced()
     }
 }

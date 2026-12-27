@@ -193,6 +193,31 @@ struct RecentChatsTests {
         #expect(recent.turns(of: first)?.count == 2)
     }
 
+    @Test func openingTheClearedChatUsesTheCopyInMemory() async throws {
+        let chat = try ChatTests().makeChat()
+        chat.send("hello")
+        try await ChatTests().wait { !chat.isAnswering }
+        let cleared = chat.turns
+        chat.startNewChat()
+        // The saved copy differs here, so the test can tell which one was used.
+        chat.open([turn("saved", chat: cleared[0].chatID)], shownCount: 0)
+        #expect(chat.turns == cleared)
+        #expect(chat.lastChat.isEmpty)
+    }
+
+    @Test func bringBackUndoesOpeningAChat() async throws {
+        let chat = try ChatTests().makeChat()
+        chat.send("hello")
+        try await ChatTests().wait { !chat.isAnswering }
+        chat.open([turn("old", chat: UUID())], shownCount: .max)
+        #expect(chat.turns.map(\.question) == ["old"])
+        chat.bringBackLastChat()
+        #expect(chat.turns.map(\.question) == ["hello"])
+        chat.send("next")
+        try await ChatTests().wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
+    }
+
     @Test func askingAnOpenedQuestionAgainKeepsOneEntry() async throws {
         let chat = try ChatTests().makeChat()
         recent.follow(chat)
