@@ -14,8 +14,8 @@ final class BoxController {
         self.chat = chat
         let hostingView = NSHostingView(rootView: BoxView(
             chat: chat, state: state, typewriter: typewriter, reader: state.reader,
-            onNewChat: { [chat, state] in
-                chat.startNewChat()
+            onNewChat: { [chat, state, typewriter] in
+                chat.startNewChat(shownCount: typewriter.shownCount)
                 state.openCount += 1
             },
             onStop: { [chat, typewriter] in chat.stop(shownCount: typewriter.shownCount) }
@@ -25,6 +25,7 @@ final class BoxController {
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
+        panel.lastQuestion = { [chat] in chat.turns.last?.question }
         state.onHeightChange = { [weak self] height in
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             DispatchQueue.main.async { self?.resize(to: height) }
@@ -44,6 +45,16 @@ final class BoxController {
     }
 
     func stop() { chat.stop(shownCount: typewriter.shownCount) }
+
+    func startNewChat() {
+        chat.startNewChat(shownCount: typewriter.shownCount)
+        show()
+    }
+
+    func bringBackLastChat() {
+        chat.bringBackLastChat()
+        show()
+    }
 
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
