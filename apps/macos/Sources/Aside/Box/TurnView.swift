@@ -48,6 +48,16 @@ struct TurnView: View {
                 case .code(let language, "") where "svg".hasPrefix(language): EmptyView()
                 case .list(let items):
                     ListView(items: items, textSize: textSize, formulaWidth: formulaWidth)
+                case .table(let rows):
+                    TableView(rows: rows, textSize: textSize, formulaWidth: formulaWidth)
+                case .quote(let text):
+                    AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
+                        .padding(.leading, 12)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Color(nsColor: .labelColor).opacity(0.25)).frame(width: 3)
+                        }
+                case .rule:
+                    Color(nsColor: .separatorColor).frame(height: 1).padding(.vertical, 4)
                 case .code(let language, let code):
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 case .math(let latex):
@@ -79,6 +89,12 @@ struct TurnView: View {
                     // Lines the first symbol up with the text.
                     .padding(.leading, -6)
                     .transition(.appearing)
+            } else if isFinished, isLast, turn.problem == nil {
+                // The answer is only a drawing, which has its own buttons, or was stopped before its first word.
+                IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
+                    .padding(.vertical, -6)
+                    .padding(.leading, -6)
+                    .transition(.appearing)
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, showsAction: isLast, onRetry: onRetry)
@@ -101,7 +117,7 @@ private struct ListView: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(item.marker).monospacedDigit().frame(minWidth: markerWidth, alignment: .leading)
+                    Text(item.marker).monospacedDigit().frame(minWidth: markerWidth(of: item), alignment: .leading)
                     AnswerText(text: item.text, textSize: textSize, formulaWidth: formulaWidth)
                 }
                 .padding(.leading, Double(item.indent) * textSize / 2)
@@ -111,8 +127,30 @@ private struct ListView: View {
         .font(.system(size: textSize))
     }
 
-    /// The same for the whole list, so that 9 and 10 line up.
-    private var markerWidth: Double { Double(items.map(\.marker.count).max() ?? 0) * textSize * 0.55 }
+    /// The same for all items of one level, so that 9 and 10 line up.
+    private func markerWidth(of item: ListItem) -> Double {
+        Double(items.filter { $0.indent == item.indent }.map(\.marker.count).max() ?? 0) * textSize * 0.55
+    }
+}
+
+/// Long cells wrap inside their column.
+private struct TableView: View {
+    let rows: [[String]]
+    let textSize: Double
+    let formulaWidth: Double
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                GridRow {
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                        AnswerText(text: cell, textSize: textSize, formulaWidth: formulaWidth).bold(index == 0)
+                    }
+                }
+                if index == 0 { Color(nsColor: .separatorColor).frame(height: 1).gridCellUnsizedAxes(.horizontal) }
+            }
+        }
+    }
 }
 
 private struct CodeView: View {
@@ -171,7 +209,7 @@ private struct ProblemView: View {
             Text(actionTitle)
                 .font(.system(size: textSize - 2, weight: .medium))
                 .padding(.horizontal, 11)
-                .frame(height: 26)
+                .frame(height: max(26, textSize + 13))
                 .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
                 .contentShape(.capsule)
         }
@@ -182,7 +220,7 @@ private struct ProblemView: View {
         switch problem {
         case .notInstalled: "Get Claude Code"
         case .loggedOut: "Open Terminal"
-        default: "Try again"
+        default: "Try Again"
         }
     }
 

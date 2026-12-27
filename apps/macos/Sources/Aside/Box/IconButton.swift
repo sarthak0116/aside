@@ -11,12 +11,13 @@ struct IconButton: View {
     let action: () -> Void
 
     var body: some View {
+        let side = max(24, size + 11)
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                 .animation(Motion.isReduced ? nil : Motion.moving, value: symbol)
-                .frame(width: 24, height: 24)
+                .frame(width: side, height: side)
                 .contentShape(.rect)
         }
         .buttonStyle(HoverStyle(lightsUp: lightsUp))

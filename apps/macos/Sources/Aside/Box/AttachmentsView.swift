@@ -2,7 +2,7 @@ import AppKit
 import AsideCore
 import SwiftUI
 
-/// Files and images, three in a row. All of them always show, so nobody sends one by accident.
+/// Files and images, three in a row, or two if their names are long. All of them always show, so nobody sends one by accident.
 struct AttachmentsView: View {
     let attachments: [Attachment]
     let textSize: Double
@@ -10,11 +10,20 @@ struct AttachmentsView: View {
     var onRemove: ((Attachment) -> Void)?
 
     var body: some View {
-        let side: Alignment = onRemove == nil ? .trailing : .leading
+        ViewThatFits(in: .horizontal) {
+            rows(of: 3)
+            rows(of: 2)
+        }
+        .frame(maxWidth: .infinity, alignment: side)
+    }
+
+    private var side: Alignment { onRemove == nil ? .trailing : .leading }
+
+    private func rows(of count: Int) -> some View {
         VStack(alignment: side.horizontal, spacing: 6) {
-            ForEach(Array(stride(from: 0, to: attachments.count, by: 3)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: attachments.count, by: count)), id: \.self) { start in
                 HStack(spacing: 6) {
-                    ForEach(attachments.dropFirst(start).prefix(3)) { attachment in
+                    ForEach(attachments.dropFirst(start).prefix(count)) { attachment in
                         if case .image(let image) = attachment.content {
                             thumbnail(image, of: attachment)
                         } else {
@@ -24,7 +33,6 @@ struct AttachmentsView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: side)
     }
 
     private func thumbnail(_ image: AttachedImage, of attachment: Attachment) -> some View {
@@ -33,8 +41,8 @@ struct AttachmentsView: View {
         return Image(image.thumbnail, scale: 1, label: Text(attachment.name.map { "Attached image: \($0)" } ?? "Pasted image"))
             .resizable()
             .frame(width: width * scale, height: height * scale)
-            .clipShape(.rect(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor)))
+            .clipShape(.rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor)))
             .help(attachment.name ?? "")
             .overlay(alignment: .topTrailing) {
                 removeButton(attachment)
@@ -56,7 +64,7 @@ struct AttachmentsView: View {
         }
         .font(.system(size: textSize - 2))
         .padding(EdgeInsets(top: 0, leading: 9, bottom: 0, trailing: onRemove == nil ? 9 : 2))
-        .frame(height: 48)
+        .frame(height: max(48, textSize * 2 + 18))
         .background(Color(nsColor: .labelColor).opacity(0.08), in: .rect(cornerRadius: 10))
         .help(attachment.name ?? "")
     }

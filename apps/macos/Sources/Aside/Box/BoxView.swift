@@ -150,6 +150,9 @@ struct BoxView: View {
 
     private var visibleConversationHeight: CGFloat { min(state.conversationHeight, state.maxConversationHeight) }
 
+    /// Longer lines are hard to read, so in a wide box the chat is a column in the middle.
+    private var columnWidth: CGFloat { state.textSize * 56 + 32 }
+
     private var conversation: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -163,7 +166,7 @@ struct BoxView: View {
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         // Leaves room for the margins and for a list that is indented.
-                        formulaWidth: state.width - 120,
+                        formulaWidth: min(state.width, columnWidth) - 120,
                         isFinished: turn.id != chat.turns.last?.id || !(chat.isAnswering || isTyping),
                         isLast: turn.id == chat.turns.last?.id,
                         flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),
@@ -176,7 +179,8 @@ struct BoxView: View {
                 }
             }
             .padding(EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: columnWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .coordinateSpace(.named(Self.conversationSpace))
             .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                 state.conversationHeight = $0
@@ -231,8 +235,11 @@ struct BoxView: View {
     }
 
     private var composer: some View {
-        HStack(spacing: 8) {
+        // The buttons stay beside the last line of a long question.
+        let row = max(26, state.textSize + 10)
+        return HStack(alignment: .bottom, spacing: 8) {
             IconButton(symbol: "plus", label: "Add Files", keys: "⌘O", size: 13, lightsUp: false, action: state.onAddFiles)
+                .frame(height: row)
             TextField(
                 "Question",
                 text: $state.draft,
@@ -254,16 +261,19 @@ struct BoxView: View {
                 }) { state.inputOrigin = $0 }
                 // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
                 .padding(.vertical, 2)
+                .frame(minHeight: row)
             if !chat.turns.isEmpty {
                 IconButton(symbol: "square.and.pencil", label: "New Chat", keys: "⌘N", lightsUp: false, action: onNewChat)
+                    .frame(height: row)
             } else if !chat.lastChat.isEmpty {
                 IconButton(symbol: "arrow.uturn.backward", label: "Bring Back Last Chat", keys: "⇧⌘T", lightsUp: false) {
                     chat.bringBackLastChat()
                     state.openCount += 1
                 }
+                .frame(height: row)
             }
-            modelButton
-            sendButton
+            modelButton.frame(height: row)
+            sendButton.frame(height: row)
         }
         .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
         .background { GlassHighlight(tips: state.tips) }

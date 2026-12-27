@@ -53,8 +53,18 @@ final class AnswerFormatter: ObservableObject {
         var previous: Substring?
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if let previous { result += previous.isEmpty ? gap : AttributedString("\n") }
-            result += AnswerBlock.format(String(line))
+            var formatted = AnswerBlock.format(String(line))
+            if let level = line.prefixMatch(of: #/(\#{1,6}) +/#)?.1.count {
+                formatted.font = .system(size: textSize + max(1, 6 - 2 * Double(level)), weight: .semibold)
+            }
+            result += formatted
             previous = line
+        }
+        // The same tint as code blocks. In a heading, code keeps the size of the heading.
+        for run in result.runs where run.font == nil && run.inlinePresentationIntent?.contains(.code) == true {
+            let isBold = run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true
+            result[run.range].font = .system(size: textSize - 1, weight: isBold ? .bold : .regular, design: .monospaced)
+            result[run.range].backgroundColor = Color(nsColor: .labelColor).opacity(0.08)
         }
         for run in result.runs where run.link != nil {
             result[run.range].foregroundColor = Color(nsColor: .textColor)

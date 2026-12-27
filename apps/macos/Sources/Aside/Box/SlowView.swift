@@ -7,13 +7,13 @@ struct SlowView: View {
 
     var body: some View {
         HStack(spacing: 24) {
-            Text("Taking longer than usual").font(.system(size: textSize))
+            StatusView(status: .slow, textSize: textSize)
             Spacer(minLength: 0)
             Button(action: onRetry) {
-                Text("Try again")
+                Text("Try Again")
                     .font(.system(size: textSize - 2, weight: .medium))
                     .padding(.horizontal, 11)
-                    .frame(height: 26)
+                    .frame(height: max(26, textSize + 13))
                     .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
                     .contentShape(.capsule)
             }

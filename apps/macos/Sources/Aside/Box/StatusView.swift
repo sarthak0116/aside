@@ -3,13 +3,14 @@ import SwiftUI
 
 /// What Claude is doing while there is nothing to read yet.
 enum Status {
-    case thinking, searching, drawing, stopped
+    case thinking, searching, drawing, slow, stopped
 
     var title: String {
         switch self {
         case .thinking: "Thinking…"
         case .searching: "Searching the web…"
         case .drawing: "Drawing…"
+        case .slow: "Taking longer than usual. You can wait or try again."
         case .stopped: "Stopped"
         }
     }
@@ -17,7 +18,7 @@ enum Status {
     /// The pictures of a small loop: dots that fill up, or the Earth turning.
     fileprivate var symbols: [NSImage?] {
         switch self {
-        case .thinking, .drawing:
+        case .thinking, .drawing, .slow:
             [0.3, 0.6, 1].map { NSImage(systemSymbolName: "ellipsis", variableValue: $0, accessibilityDescription: nil) }
         case .searching:
             ["americas", "asia.australia", "central.south.asia", "europe.africa"].map {
@@ -34,16 +35,19 @@ struct StatusView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if status != .stopped {
+            if status == .stopped {
+                // With the medium text, this sets the note apart from the answer above it.
+                Image(systemName: "stop.circle").accessibilityHidden(true)
+            } else {
                 StatusSymbol(status: status, size: textSize)
                     .frame(width: textSize + 3, height: textSize + 3)
                     .transition(.appearing)
             }
             Text(status.title)
-                .font(.system(size: textSize))
                 .contentTransition(.opacity)
                 .animation(Motion.fading, value: status)
         }
+        .font(.system(size: textSize, weight: status == .stopped ? .medium : .regular))
     }
 }
 

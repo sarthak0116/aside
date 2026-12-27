@@ -117,7 +117,7 @@ struct FollowModifier: ViewModifier {
     let onFollow: ([AnswerStep]) -> Void
 
     func body(content: Content) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             content
             // Looks for steps only when the answer changes, not each time the chat is drawn.
             FollowButton(answer: answer, textSize: textSize, onFollow: onFollow).equatable()
@@ -137,6 +137,7 @@ private struct FollowButton: View, Equatable {
         if !steps.isEmpty {
             IconButton(symbol: "list.number", label: "Follow One Step at a Time", size: textSize - 2) { onFollow(steps) }
                 .padding(.vertical, -6)
+                .padding(.leading, 4)
         }
     }
 }
