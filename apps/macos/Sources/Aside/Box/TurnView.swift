@@ -148,7 +148,9 @@ private struct TableView: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                        AnswerText(text: cell, textSize: textSize, formulaWidth: formulaWidth).bold(index == 0)
+                        // Empty text has no baseline, which would push the rest of its row up.
+                        AnswerText(text: cell.isEmpty ? " " : cell, textSize: textSize, formulaWidth: formulaWidth)
+                            .bold(index == 0)
                     }
                 }
                 if index == 0 { Color(nsColor: .separatorColor).frame(height: 1).gridCellUnsizedAxes(.horizontal) }
