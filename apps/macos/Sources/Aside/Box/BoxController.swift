@@ -19,9 +19,18 @@ final class BoxController {
     private var frames: CADisplayLink?
     /// The input when the height last changed.
     private var lastDraft = ""
+    /// Gets the new width of the box and the new height of the chat when the user has resized the box.
+    var onResize: (_ width: Double, _ chatHeight: Double) -> Void = { _, _ in }
+    /// The size the user chose. The box is smaller on a screen that is too small for it.
+    private var width = AsideCore.Settings().width
+    private var chatHeight = AsideCore.Settings().chatHeight
+    /// The box, the height of its chat and the most that could be, when the user started to resize it.
+    private var resizeStart: (box: NSRect, conversation: CGFloat, limit: CGFloat)?
+    private var edgeUpdates: AnyCancellable?
 
     init(chat: Chat) {
         self.chat = chat
+        state.maxConversationHeight = chatHeight
         let hostingView = NSHostingView(rootView: BoxView(
             chat: chat, state: state, typewriter: typewriter, reader: state.reader,
             onNewChat: { [chat, state, typewriter] in
@@ -50,19 +59,82 @@ final class BoxController {
         state.onFollow = { [weak self] in self?.follow($0) }
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
         heights = state.$composerHeight
-            .combineLatest(state.$conversationHeight, chat.$turns.map(\.isEmpty)) { composer, conversation, isEmpty in
-                composer + (isEmpty ? 0 : min(conversation, BoxView.maxConversationHeight))
+            .combineLatest(
+                state.$conversationHeight, state.$maxConversationHeight, chat.$turns.map(\.isEmpty)
+            ) { composer, conversation, limit, isEmpty in
+                composer + (isEmpty ? 0 : min(conversation, limit))
             }
             .removeDuplicates()
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.resize(to: $0) }
+        let edges = panel.addEdges()
+        for edge in edges {
+            edge.onStart = { [weak self, unowned edge] in self?.startResizing(with: edge) }
+            edge.onDrag = { [weak self, unowned edge] in self?.resize(with: edge, by: $0) }
+            edge.onEnd = { [weak self] in self?.endResizing() }
+        }
+        edgeUpdates = state.$conversationHeight.map { $0 > AsideCore.Settings.chatHeights.lowerBound }
+            .removeDuplicates()
+            .sink { allowsHeight in edges.forEach { $0.allowsHeight = allowsHeight } }
     }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
         state.textSize = settings.textSize
         state.glassTint = settings.glassTint
+        (width, chatHeight) = (settings.width, settings.chatHeight)
+        if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }
+    }
+
+    /// Gives the box the size the user chose, or what fits on the screen. Its middle stays where it is.
+    private func fit(in area: NSRect) {
+        state.maxConversationHeight = min(chatHeight, area.height - 2 * Self.gap - state.composerHeight)
+        let new = min(width, area.width - 2 * Self.gap)
+        guard new != panel.box.width else { return }
+        panel.box = panel.box.insetBy(dx: (panel.box.width - new) / 2, dy: 0)
+    }
+
+    private func startResizing(with edge: ResizeEdge) {
+        resizeStart = (panel.box, state.conversationHeight, state.maxConversationHeight)
+        panel.keepsTop = edge.changesHeight && edge.touches(.bottom)
+    }
+
+    private func resize(with edge: ResizeEdge, by growth: CGSize) {
+        guard let start = resizeStart, let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        if edge.changesWidth {
+            let widths = AsideCore.Settings.widths
+            width = min(max(start.box.width + growth.width, widths.lowerBound), widths.upperBound, area.width - 2 * Self.gap)
+                .rounded()
+            var box = panel.box
+            box.origin.x = edge.touches(.left) ? start.box.maxX - width : start.box.minX
+            box.size.width = width
+            panel.box = box
+        }
+        if edge.changesHeight {
+            let heights = AsideCore.Settings.chatHeights
+            let dragged = Self.chatHeight(content: start.conversation, limit: start.limit, growth: growth.height)
+            chatHeight = min(
+                max(dragged, heights.lowerBound), heights.upperBound, area.height - 2 * Self.gap - state.composerHeight
+            ).rounded()
+            state.maxConversationHeight = chatHeight
+        }
+    }
+
+    /// The new limit after the box was dragged. A short chat does not fill the box up to its limit, so making it
+    /// wider with a corner, or trying to make it higher, must not lower the limit.
+    static func chatHeight(content: CGFloat, limit: CGFloat, growth: CGFloat) -> CGFloat {
+        let dragged = min(content, limit) + growth
+        return dragged < content ? dragged : max(limit, dragged)
+    }
+
+    private func endResizing() {
+        // The last height is set on the next turn of the main queue.
+        DispatchQueue.main.async { [self] in
+            resizeStart = nil
+            panel.keepsTop = false
+            onResize(width, chatHeight)
+        }
     }
 
     /// Shows the box once after installing, because a menu bar icon alone is easy to miss.
@@ -170,6 +242,7 @@ final class BoxController {
     private func moveToActiveScreen() {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
+        fit(in: area)
         panel.box.origin = NSPoint(
             x: area.midX - panel.box.width / 2,
             y: area.minY + Self.gap
@@ -185,7 +258,7 @@ final class BoxController {
         lastDraft = state.draft
 
         let screen = panel.screen ?? NSScreen.main
-        let glides = panel.isVisible && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
+        let glides = panel.isVisible && resizeStart == nil && screen != nil && !Motion.isReduced && (!isTyping || Motion.isLarge(change))
         glide.move(to: height, at: CACurrentMediaTime(), glides: glides)
         if glides, frames == nil {
             frames = screen?.displayLink(target: self, selector: #selector(showFrame))

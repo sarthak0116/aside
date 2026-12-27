@@ -1,4 +1,5 @@
 import AppKit
+import AsideCore
 
 /// A floating window that takes typing without making Aside the active app.
 class BoxPanel: NSPanel {
@@ -10,6 +11,8 @@ class BoxPanel: NSPanel {
     /// Returns true if Esc ended something in the box, so the box stays open.
     var onEscape: () -> Bool = { false }
     let dropTarget = DropTarget()
+    /// While the bottom edge is dragged, the top edge stays still instead.
+    var keepsTop = false
     private let glass = NSGlassEffectView()
     /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
     private static let room: CGFloat = 14
@@ -22,7 +25,7 @@ class BoxPanel: NSPanel {
 
     init(content: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 44).insetBy(dx: -Self.room, dy: -Self.room),
+            contentRect: NSRect(x: 0, y: 0, width: Settings().width, height: 44).insetBy(dx: -Self.room, dy: -Self.room),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -79,9 +82,19 @@ class BoxPanel: NSPanel {
         Motion.pop(layer, room: Self.room, delay: Motion.openDelay)
     }
 
+    /// Puts the edges above the glass and below the drop target, which lets clicks through.
+    func addEdges() -> [ResizeEdge] {
+        ResizeEdge.positions.map { position in
+            let edge = ResizeEdge(position, in: glass.frame)
+            contentView?.addSubview(edge, positioned: .below, relativeTo: dropTarget)
+            return edge
+        }
+    }
+
     /// Keeps the bottom edge still, so the input does not move, unless the top would leave the screen.
     func grow(to height: CGFloat) {
         var new = box
+        if keepsTop { new.origin.y = new.maxY - height }
         new.size.height = height
         if let area = screen?.visibleFrame, new.maxY > area.maxY { new.origin.y = max(area.minY, area.maxY - height) }
         box = new

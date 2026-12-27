@@ -2,6 +2,9 @@ import Foundation
 
 /// Everything the user can change. See docs/settings.md.
 public struct Settings: Equatable {
+    public static let chatHeights = 160.0...2000.0
+    /// How high the chat can get in points before it scrolls.
+    public var chatHeight = 420.0
     /// How solid the glass is, from 0 (clear) to 1 (solid).
     public var glassTint = 0.5
     public var model = ClaudeModel.sonnet
@@ -12,6 +15,9 @@ public struct Settings: Equatable {
     /// The size of answers in points. Other text scales with it.
     public var textSize = 13.0
     public var typingAnimation = true
+    public static let widths = 360.0...2000.0
+    /// The width of the box in points.
+    public var width = 520.0
 
     public init() {}
 
@@ -19,8 +25,8 @@ public struct Settings: Equatable {
         // A plain Double such as 0.55 is written as 0.55000000000000004.
         func decimal(_ number: Double) -> NSDecimalNumber { NSDecimalNumber(string: "\(number)") }
         return [
-            "glassTint": decimal(glassTint), "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
-            "textSize": decimal(textSize), "typingAnimation": typingAnimation,
+            "chatHeight": decimal(chatHeight), "glassTint": decimal(glassTint), "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
+            "textSize": decimal(textSize), "typingAnimation": typingAnimation, "width": decimal(width),
         ]
     }
 
@@ -45,6 +51,7 @@ public struct Settings: Equatable {
             }
         }
 
+        read("chatHeight", into: \.chatHeight, expected: "a number from 160 to 2000") { number($0, in: chatHeights) }
         read("glassTint", into: \.glassTint, expected: "a number from 0 to 1") { number($0, in: 0...1) }
         read("model", into: \.model, expected: ClaudeModel.allCases.map(\.rawValue).formatted(.list(type: .or))) {
             ($0 as? String).flatMap { ClaudeModel(rawValue: $0.lowercased()) }
@@ -55,6 +62,7 @@ public struct Settings: Equatable {
         }
         read("textSize", into: \.textSize, expected: "a number from 11 to 20") { number($0, in: textSizes) }
         read("typingAnimation", into: \.typingAnimation, expected: "true or false", convert: bool)
+        read("width", into: \.width, expected: "a number from 360 to 2000") { number($0, in: widths) }
         return (settings, problems)
     }
 

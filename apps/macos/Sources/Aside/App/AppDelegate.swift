@@ -33,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsState.onChangeShortcut = { [weak self] in self?.changeShortcut() }
         settingsState.onOpenFile = { [weak self] in self?.openSettingsFile() }
 
+        box.onResize = { [store] width, chatHeight in
+            store.update { ($0.width, $0.chatHeight) = (width, chatHeight) }
+        }
+
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
         store.$settings.receive(on: DispatchQueue.main).sink { [weak self] in self?.apply($0) }
             .store(in: &subscriptions)

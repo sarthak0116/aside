@@ -42,6 +42,8 @@ open /Applications/Aside.app
 
 You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.
 
+To resize the box, drag its edges or corners. The box is only as high as its chat, so the height you choose is the most it takes before the chat scrolls. Aside remembers the size.
+
 To change the shortcut, the model, the text size and more, or to start Aside at login, choose Settings from the menu bar icon. See [Settings](docs/settings.md).
 
 When an answer is a list of steps, press the numbered list button to see one step at a time in a small box over the app you need them in.

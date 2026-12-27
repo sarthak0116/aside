@@ -10,6 +10,8 @@ final class BoxState: ObservableObject {
     @Published var glassTint = 0.5
     @Published var conversationHeight: CGFloat = 0
     @Published var composerHeight: CGFloat = 0
+    /// How high the chat can get before it scrolls.
+    @Published var maxConversationHeight: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
     let reader = ReadingPosition()
     let copier = Copier()
     let tips = Tips()
@@ -54,8 +56,6 @@ final class BoxState: ObservableObject {
 }
 
 struct BoxView: View {
-    static let width: CGFloat = 520
-    static let maxConversationHeight: CGFloat = 420
     private static let conversationSpace = "conversation"
     static let space = "box"
 
@@ -108,7 +108,7 @@ struct BoxView: View {
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { state.composerHeight = $0 }
         }
-        .frame(width: Self.width)
+        .frame(maxWidth: .infinity)
         // The input stays on the bottom edge while the height glides, and the chat fills the rest.
         .frame(maxHeight: .infinity, alignment: .bottom)
         .onChange(of: chat.turns.isEmpty) { if $1 { state.conversationHeight = 0 } }
@@ -137,7 +137,7 @@ struct BoxView: View {
         contrast == .increased || reduceTransparency ? max(state.glassTint, 0.85) : state.glassTint
     }
 
-    private var visibleConversationHeight: CGFloat { min(state.conversationHeight, Self.maxConversationHeight) }
+    private var visibleConversationHeight: CGFloat { min(state.conversationHeight, state.maxConversationHeight) }
 
     private var conversation: some View {
         ScrollView {
