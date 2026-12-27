@@ -55,6 +55,8 @@ final class BoxController {
         panel.onEvent = { [menu] in menu.handle($0) }
         panel.onLeave = { [menu] in menu.close() }
         panel.onUse = { [state] in state.tips.hide() }
+        panel.onFocus = { [state] in state.openCount += 1 }
+        panel.onPage = { [state] in state.reader.page(by: $0) }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         panel.onEdit = { [weak self] in self?.editLastQuestion() ?? false }
         panel.onEscape = { [state] in state.cancelEdit() }
@@ -218,11 +220,22 @@ final class BoxController {
     }
 
     func show() {
-        steps.close()
         chat.prepare()
-        if !panel.isVisible { moveToActiveScreen() }
+        if let place = steps.place {
+            panel.box.origin = place.origin
+            // Keeps a high box on the screen.
+            panel.grow(to: panel.box.height)
+        } else if !panel.isVisible {
+            moveToActiveScreen()
+        }
+        // Opening the box clears this.
+        let missedAnswer = missedAnswer.isWaiting
         panel.open()
+        steps.close()
         state.openCount += 1
+        if missedAnswer, let text = Announcer.announcement(for: chat.turns.last, isAnswering: chat.isAnswering) {
+            panel.announce(text)
+        }
     }
 
     /// Shows the box with the selected text above the input. Nothing is sent until the user asks something.
@@ -235,7 +248,10 @@ final class BoxController {
     func pasteAttachments() -> Bool {
         guard panel.isKeyWindow else { return false }
         let sources = NSPasteboard.general.attachments
-        guard !sources.isEmpty else { return false }
+        guard !sources.isEmpty else {
+            panel.focusInput()
+            return false
+        }
         chat.attach(sources)
         return true
     }
@@ -247,7 +263,7 @@ final class BoxController {
         dialog.allowsMultipleSelection = true
         // The box floats over normal windows, so the dialog must be higher.
         dialog.level = .modalPanel
-        NSApp.activate()
+        PreviousApp.activateAside()
         if dialog.runModal() == .OK { chat.attach(dialog.urls.map { .file($0) }) }
         show()
     }
@@ -258,6 +274,8 @@ final class BoxController {
         if panel.isVisible, panel.isKeyWindow {
             panel.orderOut(nil)
         } else {
+            // The box may still be open on another screen.
+            if let screen = panel.screen, !screen.frame.contains(NSEvent.mouseLocation) { moveToActiveScreen() }
             show()
         }
     }

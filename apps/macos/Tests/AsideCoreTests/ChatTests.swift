@@ -503,9 +503,29 @@ struct ChatTests {
         try await wait { !chat.isAnswering }
         #expect(chat.turns.map(\.question) == ["hello", "why?"])
         #expect(chat.turns.map(\.answer) == ["Canberra", "reminded"])
-        #expect(chat.turns[1].quote == Quote("error 42"))
+        // What was added during the edit goes with it.
+        #expect(chat.turns[1].quote == Quote("newer"))
         #expect(chat.turns[1].attachments == [image])
         #expect(chat.turns[1].chatID == chatID)
+        #expect(chat.quote == nil)
+    }
+
+    /// They must not get lost with the attempt, and must not stay with the old question.
+    @Test func aFailedEditGivesBackWhatWasAdded() async throws {
+        let chat = try makeChat()
+        let old = try await attachImage(to: chat)
+        chat.send("only sonnet")
+        try await wait { !chat.isAnswering }
+        let new = try await attachImage(to: chat)
+        chat.quote = Quote("newer")
+        chat.model = .haiku
+        chat.replaceLastQuestion(with: "only sonnet exactly")
+        #expect(chat.turns[0].attachments == [old, new])
+        #expect(chat.attachments.isEmpty)
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.question) == ["only sonnet"])
+        #expect(chat.turns[0].attachments == [old])
+        #expect(chat.attachments == [new])
         #expect(chat.quote == Quote("newer"))
     }
 

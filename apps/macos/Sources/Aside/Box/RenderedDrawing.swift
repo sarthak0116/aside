@@ -44,7 +44,8 @@ final class RenderedDrawing {
         panel.allowedContentTypes = [.png, .svg]
         panel.showsContentTypes = true
         panel.nameFieldStringValue = fileName
-        NSApp.activate()
+        PreviousApp.activateAside()
+        defer { PreviousApp.giveBack() }
         guard panel.runModal() == .OK, let file = panel.url else { return }
         do { try write(to: file) } catch { NSAlert(error: error).runModal() }
     }

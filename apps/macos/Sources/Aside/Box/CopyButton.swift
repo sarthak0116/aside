@@ -35,6 +35,7 @@ final class Copier: ObservableObject {
 
     private func showCopied(_ id: String) {
         copiedID = id
+        NSApp?.keyWindow?.announce("Copied")
         reset?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.copiedID = nil }
         reset = work

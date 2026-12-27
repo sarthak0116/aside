@@ -54,7 +54,7 @@ public final class Chat: ObservableObject {
     /// Why something could not be attached, until the user tries again.
     @Published public private(set) var refusal: String?
     /// Set while files are being read. Its value is true if all of them were attached.
-    public private(set) var loading: Task<Bool, Never>?
+    @Published public private(set) var loading: Task<Bool, Never>?
     private var unread: [Attachment.Source] = []
 
     /// Follows the turns, and stays the same while `retry` replaces the only one.
@@ -169,23 +169,30 @@ public final class Chat: ObservableObject {
 
     /// Asks the last question again, also when `claude` is slow. The new answer replaces the old one.
     public func retry() {
-        if let last = turns.last { askAgain(last.question) }
+        if let last = turns.last { askAgain(last.question, about: last.quote, last.attachments) }
     }
 
-    /// Asks a corrected question in place of the last one. Its quote and files go with it again.
+    /// Asks a corrected question in place of the last one. Its quote and files go with it again, and so does what the
+    /// user has added since.
     public func replaceLastQuestion(with text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !question.isEmpty, !isAnswering { askAgain(question) }
+        guard !question.isEmpty, !isAnswering, let last = turns.last else { return }
+        let added = attachments.prefix(max(0, Attachment.countLimit - last.attachments.count))
+        attachments.removeFirst(added.count)
+        let newQuote = quote ?? last.quote
+        quote = nil
+        refusal = nil
+        askAgain(question, about: newQuote, last.attachments + added)
     }
 
-    private func askAgain(_ question: String) {
+    private func askAgain(_ question: String, about quote: Quote?, _ attachments: [Attachment]) {
         guard let last = turns.last, isSlow || !isAnswering else { return }
         // A silent attempt is not worth keeping, but the answer it was to replace is.
         if !isSlow { replaced = last }
         turns.removeLast()
         // A new process does not know the old answer, so it cannot repeat it or refer to it.
         quit()
-        ask(question, about: last.quote, last.attachments)
+        ask(question, about: quote, attachments)
         bringBackReplaced()
     }
 
@@ -197,6 +204,9 @@ public final class Chat: ObservableObject {
         guard !old.answer.isEmpty, let last = turns.last,
               last.problem != nil || last.wasStopped && last.answer.isEmpty else { return }
         old.problem = last.problem
+        // What the user added for the new attempt goes back above the input.
+        attachments = last.attachments.filter { !old.attachments.contains($0) } + attachments
+        if last.quote != old.quote { quote = quote ?? last.quote }
         turns[turns.count - 1] = old
         // This process does not know the old answer. The next one gets it in the reminder.
         quit()

@@ -15,7 +15,10 @@ final class Announcer {
             // An answer arrives in many pieces, but each announcement is made once.
             .removeDuplicates()
             .compactMap { $0 }
-            .merge(with: chat.$refusal.compactMap { $0 })
+            .merge(
+                with: chat.$refusal.compactMap { $0 },
+                chat.$attachments.map(\.count).scan((0, 0)) { ($0.1, $1) }.filter { $1 > $0 }.map { _ in "File added" }
+            )
             .sink { [weak window] text in
                 guard let window, window.isVisible else { return }
                 window.announce(text)

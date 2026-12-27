@@ -6,17 +6,24 @@ public struct AnswerStep: Equatable {
     public let markdown: String
     /// The first paragraph, in Markdown.
     public let text: String
+    /// The first paragraph and everything below it but the code, one point on each line.
+    public let fullText: String
     /// All code in the step.
     public let code: String?
 
     init(markdown: String) {
         self.markdown = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
         var texts: [String] = [], codes: [String] = []
+        /// The same texts, with the bullets and numbers of lists.
+        var points: [String] = []
         for block in AnswerBlock.parse(self.markdown) {
             switch block {
-            case .text(let text): texts.append(text)
-            case .list(let items): texts += items.map(\.text)
-            case .quote(let text): texts.append(text)
+            case .text(let text), .quote(let text):
+                texts.append(text)
+                points.append(text)
+            case .list(let items):
+                texts += items.map(\.text)
+                points += items.map { "\($0.marker) \($0.text)" }
             case .code(_, let code): codes.append(code)
             // These stay in the chat.
             case .drawing, .math, .table, .rule: break
@@ -27,6 +34,9 @@ public struct AnswerStep: Equatable {
         let otherLines = lines.dropFirst().prefix { $0.contains(#/\S/#) && !$0.contains(#/^ *([-*+]|\d+[.)]|\#{1,6}) /#) }
         let paragraph = (lines.prefix(1) + otherLines).map { $0.trimmingCharacters(in: .whitespaces) }
         text = texts.isEmpty ? code ?? "" : paragraph.joined(separator: " ")
+        // A paragraph can have line breaks, which are not shown.
+        let start = points.first == texts.first ? [text] + lines.dropFirst(paragraph.count).map(String.init) : Array(points.prefix(1))
+        fullText = texts.isEmpty ? text : (start + points.dropFirst()).filter { $0.contains(#/\S/#) }.joined(separator: "\n")
     }
 
     /// The longest numbered list in the answer, or nothing if no list has two steps.

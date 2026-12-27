@@ -127,8 +127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         """
         alert.addButton(withTitle: "Clear").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
+        PreviousApp.activateAside()
         if alert.runModal() == .alertFirstButtonReturn { recentChats.clear() }
+        PreviousApp.giveBack()
     }
 
     private func changeShortcut() {
@@ -180,8 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        NSApp.activate()
+        PreviousApp.activateAside()
         alert.runModal()
+        PreviousApp.giveBack()
     }
 
     /// Builds the menu each time it opens, so ticks and titles are always current.

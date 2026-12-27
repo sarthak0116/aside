@@ -31,6 +31,9 @@ struct AnswerStepTests {
         3. Last
         """)
         #expect(steps.map(\.text) == ["Open the menu.", "Then:", "Last"])
+        #expect(steps.map(\.fullText) == [
+            "Open the menu.\n• File\n• Edit\nMore about it.", "Then:\n1. nested one\n2. nested two\n3. nested three\n• loose point", "Last",
+        ])
         #expect(steps[0].markdown == "Open the\nmenu.\n- File\n- Edit\n\nMore about it.")
         #expect(steps[1].markdown.hasSuffix("3. nested three\n- loose point"))
         #expect(steps.allSatisfy { $0.code == nil })
@@ -62,6 +65,7 @@ struct AnswerStepTests {
 
     @Test func showsTheFirstPointOfAStepWithoutText() {
         #expect(texts("1. - a\n   - b\n2. c") == ["a", "c"])
+        #expect(AnswerStep.parse("1. - a\n   - b\n2. c").map(\.fullText) == ["• a\n• b", "c"])
     }
 
     @Test func ignoresNumbersInCodeOutsideAList() {

@@ -20,11 +20,11 @@ final class StepsState: ObservableObject {
     func move(by count: Int) {
         guard steps.indices.contains(index + count) else { return }
         index += count
-        onStep("Step \(index + 1) of \(steps.count). \(AnswerBlock.plainText(steps[index].text))")
+        onStep("Step \(index + 1) of \(steps.count). \(AnswerBlock.plainText(steps[index].fullText))")
     }
 }
 
-/// One step at a time, in a box of one to three lines.
+/// One step at a time, in a box that is as low as the step allows.
 struct StepsView: View {
     @ObservedObject var steps: StepsState
     @ObservedObject var box: BoxState
@@ -56,9 +56,9 @@ struct StepsView: View {
         Text("\(steps.index + 1) of \(steps.steps.count)")
             .font(.system(size: box.textSize - 2, weight: .medium).monospacedDigit())
             .fixedSize()
-        Text(Self.format(step.text), textSize: box.textSize, maximumWidth: box.width - 320)
+        Text(Self.format(step.fullText), textSize: box.textSize, maximumWidth: box.width - 320)
             .font(.system(size: box.textSize))
-            .lineLimit(3)
+            .lineLimit(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .help(AnswerBlock.plainText(step.markdown))
         if let code = step.code {
