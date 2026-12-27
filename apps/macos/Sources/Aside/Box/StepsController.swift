@@ -5,7 +5,7 @@ import SwiftUI
 /// Takes the place of the box while the user follows the steps of an answer in another app.
 final class StepsController {
     private let steps = StepsState()
-    private let panel: StepsPanel
+    let panel: StepsPanel
 
     init(state: BoxState, onClose: @escaping () -> Void) {
         let view = ClickThroughView(rootView: StepsView(steps: steps, box: state, copier: state.copier, onClose: onClose))

@@ -15,7 +15,7 @@ final class Tips: ObservableObject {
     var box: () -> NSRect = { .zero }
     private var id: AnyHashable?
     private var tip = Tip(text: "")
-    private lazy var panel = TipPanel()
+    private(set) lazy var panel = TipPanel()
     private var next: DispatchWorkItem?
     private(set) var isShown = false
 

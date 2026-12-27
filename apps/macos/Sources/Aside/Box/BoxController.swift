@@ -73,10 +73,17 @@ final class BoxController {
         }
     }
 
+    /// Every window that can show a part of the chat.
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel] }
+
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
         state.textSize = settings.textSize
         state.glassTint = settings.glassTint
+        // Apple does not promise that this works for every way to capture the screen.
+        for window in windows {
+            window.sharingType = settings.hideInScreenshots ? .none : .readOnly
+        }
         (width, height) = (settings.width, settings.height)
         if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }
     }
