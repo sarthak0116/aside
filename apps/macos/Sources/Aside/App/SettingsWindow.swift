@@ -117,7 +117,7 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: binding(\.hideInScreenshots)) {
                         Text("Hide in screenshots")
-                        Text("Also in recordings and shared screens. Some apps may still show the box, so test yours first.")
+                        Text("Also in recordings and shared screens. Some apps may still show the box, so test yours first. After you turn this off, quit Aside and open it again.")
                     }
                 }
                 Section {
