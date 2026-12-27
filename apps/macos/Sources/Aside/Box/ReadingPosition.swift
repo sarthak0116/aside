@@ -7,6 +7,8 @@ final class ReadingPosition: ObservableObject {
     @Published private(set) var hasMoreBelow = false
 
     var contentHeight: CGFloat = 0 { didSet { follow() } }
+    /// How high the chat can get before it scrolls.
+    var maxHeight = BoxView.maxConversationHeight { didSet { if maxHeight != oldValue { follow() } } }
     /// Where the newest question starts.
     var turnTop: CGFloat = 0 { didSet { follow() } }
     var visible = CGRect.zero {
@@ -16,7 +18,7 @@ final class ReadingPosition: ObservableObject {
         }
     }
     /// Not `visible.height`, because SwiftUI can drop the last change when several come in one frame.
-    private var visibleHeight: CGFloat { min(contentHeight, BoxView.maxConversationHeight) }
+    private var visibleHeight: CGFloat { min(contentHeight, maxHeight) }
     private var isFollowing = true
     private var isScrollPending = false
     private var isGliding = false
