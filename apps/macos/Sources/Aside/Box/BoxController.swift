@@ -25,6 +25,7 @@ final class BoxController {
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
+        panel.lastQuestion = { [chat] in chat.turns.last?.question }
         state.onHeightChange = { [weak self] height in
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             DispatchQueue.main.async { self?.resize(to: height) }

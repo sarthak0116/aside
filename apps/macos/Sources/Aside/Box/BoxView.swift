@@ -81,6 +81,7 @@ struct BoxView: View {
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         isFinished: turn.id != chat.turns.last?.id || !chat.isAnswering,
+                        isLast: turn.id == chat.turns.last?.id,
                         copier: state.copier,
                         onRetry: chat.retry
                     )
