@@ -146,9 +146,12 @@ class BoxPanel: NSPanel {
         let editor = firstResponder as? NSTextView
         // Esc and Return belong to the input method while it is composing a word.
         if editor?.hasMarkedText() == true { return false }
-        // Not the space bar, because it presses a button that has the focus.
+        // The space bar presses a button that has the focus. The window itself is the responder if nothing has it, which
+        // can also happen just after a click, when SwiftUI takes the focus away once more.
         if event.modifierFlags.isDisjoint(with: [.command, .control, .function]),
-           event.characters?.contains(where: { $0.isLetter || $0.isNumber || $0.isPunctuation || $0.isSymbol }) == true {
+           event.characters?.contains(where: {
+               $0.isLetter || $0.isNumber || $0.isPunctuation || $0.isSymbol || $0 == " " && firstResponder === self
+           }) == true {
             focusInput()
         }
 

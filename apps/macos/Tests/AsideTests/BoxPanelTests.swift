@@ -46,13 +46,39 @@ struct BoxPanelTests {
                 context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: key
             )))
         }
-        for (text, key) in [("h", UInt16(4)), ("i", 34)] {
+        for (text, key, draft) in [("h", UInt16(4), "h"), ("i", 34, "hi"), (" ", 49, "hi "), ("a", 0, "hi a")] {
             panel.makeFirstResponder(nil)
             #expect(!(panel.firstResponder is NSTextView))
-            try type(text, key)
+            // SwiftUI hears about it a moment later. Nobody types that soon after a click.
             try await Task.sleep(for: .milliseconds(50))
+            try type(text, key)
+            #expect((panel.firstResponder as? NSTextView)?.string == draft)
         }
-        #expect((panel.firstResponder as? NSTextView)?.string == "hi")
+    }
+
+    /// The corner that resizes the box must not take the click.
+    @Test func newChatIsInTheTopRightCorner() async throws {
+        let chat = Chat(findClaude: { nil })
+        let controller = BoxController(chat: chat), panel = controller.panel
+        panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        chat.send("hello")
+        let room = panel.box.minX - panel.frame.minX
+        // Again and again until the box has grown and the button is there.
+        for _ in 0..<100 where !chat.turns.isEmpty {
+            try await Task.sleep(for: .milliseconds(100))
+            // Near the side of the button that is closest to the corner.
+            let place = NSPoint(x: room + panel.box.width - 16, y: room + panel.box.height - 16)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                panel.sendEvent(try #require(NSEvent.mouseEvent(
+                    with: type, location: place, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+                )))
+            }
+        }
+        #expect(chat.turns.isEmpty)
+        #expect(!chat.lastChat.isEmpty)
     }
 
     @Test func pageKeysScrollAndCmdWCloses() throws {

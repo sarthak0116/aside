@@ -18,7 +18,7 @@ final class BoxState: ObservableObject {
     let tips = Tips()
     /// How high the chat can get before it scrolls.
     var maxConversationHeight: CGFloat {
-        height == 0 ? BoxView.maxConversationHeight : max(height - composerHeight, BoxView.minConversationHeight)
+        height == 0 ? BoxView.maxConversationHeight : max(height - composerHeight - BoxView.headerHeight, BoxView.minConversationHeight)
     }
     var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
@@ -65,8 +65,11 @@ struct BoxView: View {
     static let maxConversationHeight: CGFloat = 420
     /// What stays visible of the chat when a low box has a high input.
     static let minConversationHeight: CGFloat = 60
+    /// The row above a chat that holds the New Chat button.
+    static let headerHeight: CGFloat = 34
     private static let conversationSpace = "conversation"
     static let space = "box"
+    private static let topFade: CGFloat = 8
 
     @ObservedObject var chat: Chat
     @ObservedObject var state: BoxState
@@ -84,7 +87,11 @@ struct BoxView: View {
             ZStack {
                 if !chat.turns.isEmpty {
                     // New Chat fades the old one out. The first question brings its own animation.
-                    conversation.transition(.asymmetric(insertion: .identity, removal: .appearing))
+                    VStack(spacing: 0) {
+                        header
+                        conversation
+                    }
+                    .transition(.asymmetric(insertion: .identity, removal: .appearing))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
@@ -157,6 +164,18 @@ struct BoxView: View {
     /// Longer lines are hard to read, so in a wide box the chat is a column in the middle.
     private var columnWidth: CGFloat { state.textSize * 56 + 32 }
 
+    /// A row of its own, because questions are on the right too and would scroll under the button.
+    private var header: some View {
+        IconButton(symbol: "square.and.pencil", label: "New Chat", keys: "⌘N", action: onNewChat)
+            // As far from the round corner as the send button.
+            .padding(.trailing, 11)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(height: Self.headerHeight, alignment: .bottom)
+            // New with the first question, like the line above the input.
+            .opacity(chat.turns.count == 1 ? state.flight.progress : 1)
+            .followsFlight(state.flight)
+    }
+
     private var conversation: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -182,7 +201,7 @@ struct BoxView: View {
                     }
                 }
             }
-            .padding(EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16))
+            .padding(EdgeInsets(top: Self.topFade, leading: 16, bottom: 13, trailing: 16))
             .frame(maxWidth: columnWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
             .coordinateSpace(.named(Self.conversationSpace))
@@ -200,6 +219,8 @@ struct BoxView: View {
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .mask {
             VStack(spacing: 0) {
+                // Text that scrolls up fades out below the header.
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.topFade)
                 Color.black
                 // Fades the last lines, so the button below stays readable.
                 LinearGradient(colors: [.black, reader.hasMoreBelow ? .clear : .black], startPoint: .top, endPoint: .bottom)
@@ -270,10 +291,7 @@ struct BoxView: View {
                 // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
                 .padding(.vertical, 2)
                 .frame(minHeight: row)
-            if !chat.turns.isEmpty {
-                IconButton(symbol: "square.and.pencil", label: "New Chat", keys: "⌘N", lightsUp: false, action: onNewChat)
-                    .frame(height: row)
-            } else if !chat.lastChat.isEmpty {
+            if chat.turns.isEmpty, !chat.lastChat.isEmpty {
                 IconButton(symbol: "arrow.uturn.backward", label: "Bring Back Last Chat", keys: "⇧⌘T", lightsUp: false) {
                     chat.bringBackLastChat()
                     state.openCount += 1

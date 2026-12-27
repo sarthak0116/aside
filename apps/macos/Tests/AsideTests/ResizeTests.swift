@@ -193,14 +193,15 @@ struct ResizeTests {
         func height(_ chosen: CGFloat, conversation: CGFloat, composer: CGFloat = 45) -> CGFloat {
             BoxController.boxHeight(chosen: chosen, composer: composer, conversation: conversation)
         }
+        let header = BoxView.headerHeight
         #expect(height(0, conversation: 0) == 45)
-        #expect(height(0, conversation: 100) == 145)
-        #expect(height(0, conversation: 1000) == 465)
+        #expect(height(0, conversation: 100) == 145 + header)
+        #expect(height(0, conversation: 1000) == 465 + header)
         // Short, long and empty chats.
         #expect(height(600, conversation: 100) == 600)
         #expect(height(200, conversation: 1000) == 200)
         #expect(height(300, conversation: 0) == 300)
-        // The input and a part of the chat always fit.
-        #expect(height(120, conversation: 1000, composer: 150) == 210)
+        // The input, the header and a part of the chat always fit.
+        #expect(height(120, conversation: 1000, composer: 150) == 210 + header)
     }
 }
