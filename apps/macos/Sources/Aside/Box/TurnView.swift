@@ -61,6 +61,8 @@ struct TurnView: View {
                     .padding(.vertical, -6)
                     .help("Copy the answer (Cmd+Shift+C)")
                     .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
+                    // After a problem, the button below the answer does the same.
+                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
             }
             if let problem = turn.problem {
                 ProblemView(problem: problem, textSize: textSize, showsAction: isLast, onRetry: onRetry)

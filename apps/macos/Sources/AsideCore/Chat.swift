@@ -57,6 +57,8 @@ public final class Chat: ObservableObject {
     var startedAt = Date.now
     /// True when `claude` was restarted during a chat, so it does not know the earlier turns.
     private var needsReminder = false
+    /// The turn that `retry` asked again. Its answer comes back if the new attempt fails.
+    private(set) var replaced: Turn?
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
     private var wait: DispatchWorkItem?
@@ -129,6 +131,7 @@ public final class Chat: ObservableObject {
         self.quote = nil
         self.attachments = []
         refusal = nil
+        replaced = nil
         ask(question, about: quote, attachments)
     }
 
@@ -151,14 +154,29 @@ public final class Chat: ObservableObject {
         needsReminder = false
     }
 
-    /// Asks the last question again after a problem, or when `claude` is slow.
+    /// Asks the last question again, also when `claude` is slow. The new answer replaces the old one.
     public func retry() {
-        guard let last = turns.last, isSlow || (!isAnswering && last.problem != nil) else { return }
-        // A silent process may be stuck, so it would not answer the second time either.
-        let needsRestart = isSlow || last.problem == .loggedOut
+        guard let last = turns.last, isSlow || !isAnswering else { return }
+        // A silent attempt is not worth keeping, but the answer it was to replace is.
+        if !isSlow { replaced = last }
         turns.removeLast()
-        if needsRestart { quit() }
+        // A new process does not know the old answer, so it cannot repeat it or refer to it.
+        quit()
         ask(last.question, about: last.quote, last.attachments)
+        bringBackReplaced()
+    }
+
+    /// Shows the old answer again if the new attempt ended with a problem, or was stopped before it had any text.
+    private func bringBackReplaced() {
+        guard !isAnswering, var old = replaced else { return }
+        // Forget it now, or it could come back in another chat.
+        replaced = nil
+        guard !old.answer.isEmpty, let last = turns.last,
+              last.problem != nil || last.wasStopped && last.answer.isEmpty else { return }
+        old.problem = last.problem
+        turns[turns.count - 1] = old
+        // This process does not know the old answer. The next one gets it in the reminder.
+        quit()
     }
 
     /// Stops the answer and keeps only its first `shownCount` characters, which are the ones on screen.
@@ -167,6 +185,7 @@ public final class Chat: ObservableObject {
         turns[index].answer = String(turns[index].answer.prefix(shownCount))
         turns[index].wasStopped = true
         stop()
+        bringBackReplaced()
     }
 
     private func stop() {
@@ -278,6 +297,7 @@ public final class Chat: ObservableObject {
             isAnswering = false
             isSearching = false
         }
+        bringBackReplaced()
     }
 
     private func handleExit(of sender: ClaudeProcess) {
@@ -287,5 +307,6 @@ public final class Chat: ObservableObject {
             turns[index].problem = .other(message.joined(separator: "\n"))
         }
         quit()
+        bringBackReplaced()
     }
 }
