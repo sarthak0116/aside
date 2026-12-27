@@ -41,7 +41,7 @@ struct StepsView: View {
         .frame(width: BoxView.width)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { steps.onHeightChange($0) }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: .infinity, alignment: .bottom)
         // The same tint as the box.
         .background {
             GeometryReader { view in

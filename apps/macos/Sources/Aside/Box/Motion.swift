@@ -1,14 +1,17 @@
 import AppKit
 import SwiftUI
 
-/// Every duration and curve in the box, so all movement feels like one family. Only opening bounces,
-/// and only a status repeats.
+/// Every duration and curve in the box, so all movement feels like one family. What moves is on a spring, like
+/// Liquid Glass in macOS: it goes slightly too far and settles. Text that is being read does not bounce.
 enum Motion {
     static let open = 0.24
     /// How long the box stays hidden first. An animation needs a frame or two to reach the screen.
     static let openDelay = 0.03
-    /// Sending a question and growing or shrinking the box. They share a duration because they happen together.
-    static let move = 0.34
+    /// Sending a question and growing or shrinking the box. They share a spring because they happen together.
+    static let spring = Spring(duration: 0.36, bounce: 0.25)
+    /// After this time the spring is less than half a point from its end.
+    static let settle = 0.75
+    static let scroll = 0.34
     static let fade = 0.12
     /// How long each picture of a status symbol takes.
     static let statusStep = 0.6
@@ -18,7 +21,8 @@ enum Motion {
     static let curve = UnitCurve.bezier(
         startControlPoint: UnitPoint(x: start.x, y: start.y), endControlPoint: UnitPoint(x: end.x, y: end.y)
     )
-    static let moving = Animation.timingCurve(curve, duration: move)
+    static let moving = Animation.spring(spring)
+    static let scrolling = Animation.timingCurve(curve, duration: scroll)
     static let fading = Animation.timingCurve(curve, duration: fade)
 
     static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -36,28 +40,36 @@ extension AnyTransition {
     )
 }
 
-/// A height that moves smoothly to its newest target.
+/// A height on a spring. A new target during a glide keeps the speed, so the box never stops or jumps.
 struct Glide {
     private(set) var target: CGFloat = 0
-    /// How far from the target the glide started.
-    private var gap: CGFloat = 0
-    private var startedAt = 0.0
+    private var start: CGFloat = 0
+    private var startSpeed: CGFloat = 0
+    private var startedAt = -Double.infinity
 
     /// A change that does not glide shows at once, even during a glide, so typed text is never cut off.
     mutating func move(to height: CGFloat, at time: Double, glides: Bool) {
         if glides {
-            gap = self.height(at: time) - height
+            (start, startSpeed) = (position(at: time), speed(at: time))
             startedAt = time
+        } else {
+            start += height - target
         }
         target = height
     }
 
-    func isMoving(at time: Double) -> Bool { gap != 0 && time - startedAt < Motion.move }
+    func isMoving(at time: Double) -> Bool { time - startedAt < Motion.settle }
 
-    func height(at time: Double) -> CGFloat {
+    /// Whole points keep the bottom edge still, because macOS rounds window positions.
+    func height(at time: Double) -> CGFloat { position(at: time).rounded() }
+
+    private func position(at time: Double) -> CGFloat {
         guard isMoving(at: time) else { return target }
-        let progress = Motion.curve.value(at: max(0, time - startedAt) / Motion.move)
-        // Whole points keep the top edge still, because macOS rounds window positions.
-        return (target + gap * (1 - progress)).rounded()
+        return start + Motion.spring.value(target: target - start, initialVelocity: startSpeed, time: max(0, time - startedAt))
+    }
+
+    private func speed(at time: Double) -> CGFloat {
+        guard isMoving(at: time) else { return 0 }
+        return Motion.spring.velocity(target: target - start, initialVelocity: startSpeed, time: max(0, time - startedAt))
     }
 }

@@ -10,28 +10,40 @@ struct GlideTests {
         #expect(glide.height(at: 0) == 44)
         glide.move(to: 144, at: 10, glides: true)
         #expect(glide.height(at: 10) == 44)
-        #expect((45..<144).contains(glide.height(at: 10 + Motion.move / 2)))
-        #expect(glide.isMoving(at: 10 + Motion.move / 2))
-        #expect(glide.height(at: 11) == 144)
-        #expect(!glide.isMoving(at: 11))
+        #expect((45..<144).contains(glide.height(at: 10.1)))
+        #expect(glide.isMoving(at: 10.1))
+        #expect(glide.height(at: 10 + Motion.settle) == 144)
+        #expect(!glide.isMoving(at: 10 + Motion.settle))
+    }
+
+    /// A big overshoot would show as an empty strip, and a jump at the end would be visible.
+    @Test func goesOnlySlightlyTooFarAndSettles() {
+        var glide = Glide()
+        glide.move(to: 44, at: 0, glides: false)
+        glide.move(to: 364, at: 0, glides: true)
+        let heights = stride(from: 0, to: Motion.settle, by: 0.01).map(glide.height)
+        #expect((365...380).contains(heights.max()!))
+        #expect(abs(heights.last! - 364) <= 1)
     }
 
     @Test func showsATypedLineAtOnceDuringAGlide() {
         var glide = Glide()
         glide.move(to: 100, at: 0, glides: true)
-        let time = Motion.move / 2, before = glide.height(at: time)
-        glide.move(to: 119, at: time, glides: false)
-        #expect(glide.height(at: time) == before + 19)
-        #expect(glide.height(at: Motion.move) == 119)
+        let before = glide.height(at: 0.1)
+        glide.move(to: 119, at: 0.1, glides: false)
+        #expect(glide.height(at: 0.1) == before + 19)
+        #expect(glide.height(at: Motion.settle) == 119)
     }
 
     @Test func turnsAroundWithoutAJump() {
         var glide = Glide()
         glide.move(to: 300, at: 0, glides: true)
-        let time = Motion.move / 3, before = glide.height(at: time)
-        glide.move(to: 44, at: time, glides: true)
-        #expect(glide.height(at: time) == before)
-        #expect(glide.height(at: time + Motion.move) == 44)
+        let before = glide.height(at: 0.1)
+        glide.move(to: 44, at: 0.1, glides: true)
+        #expect(glide.height(at: 0.1) == before)
+        // It still moves up for a moment, because it keeps its speed.
+        #expect(glide.height(at: 0.11) >= before)
+        #expect(glide.height(at: 0.1 + Motion.settle) == 44)
     }
 }
 

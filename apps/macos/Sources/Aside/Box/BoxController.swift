@@ -147,12 +147,15 @@ final class BoxController {
         }
     }
 
+    /// The space between the box and the Dock.
+    private static let gap: CGFloat = 12
+
     private func moveToActiveScreen() {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
         panel.box.origin = NSPoint(
             x: area.midX - panel.box.width / 2,
-            y: area.maxY - area.height * 0.2 - panel.box.height
+            y: area.minY + Self.gap
         )
     }
 
@@ -174,7 +177,7 @@ final class BoxController {
         }
         if glides {
             // The frames stop when the screen sleeps or is unplugged. The box must still reach its height.
-            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.move + 0.05) { [weak self] in self?.showFrame() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.settle) { [weak self] in self?.showFrame() }
         }
         showFrame()
     }
@@ -188,15 +191,8 @@ final class BoxController {
         }
     }
 
-    /// Keeps the top edge still, so the box grows downwards, unless that would run off the screen.
     private func setHeight(_ height: CGFloat) {
-        var frame = panel.box
-        guard height != frame.height else { return }
-        frame.origin.y = frame.maxY - height
-        frame.size.height = height
-        if let area = panel.screen?.visibleFrame, frame.minY < area.minY, height <= area.height {
-            frame.origin.y = area.minY
-        }
-        panel.box = frame
+        guard height != panel.box.height else { return }
+        panel.grow(to: height)
     }
 }
