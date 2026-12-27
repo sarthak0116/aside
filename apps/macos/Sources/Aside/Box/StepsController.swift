@@ -40,8 +40,6 @@ final class StepsPanel: BoxPanel {
     override var canBecomeKey: Bool { isOpening }
 
     func open(at corner: NSPoint) {
-        // Aside is never the active app, so its tooltips would stay hidden.
-        allowsToolTipsWhenApplicationIsInactive = true
         box.origin = corner
         isOpening = true
         makeKeyAndOrderFront(nil)

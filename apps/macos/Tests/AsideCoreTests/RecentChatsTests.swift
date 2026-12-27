@@ -171,6 +171,19 @@ struct RecentChatsTests {
         #expect(turns[0].wasStopped)
     }
 
+    @Test func anEditedQuestionStaysInItsOwnEntry() async throws {
+        let chat = try ChatTests().makeChat()
+        recent.follow(chat)
+        chat.send("helo")
+        try await ChatTests().wait { !chat.isAnswering }
+        let id = chat.turns[0].chatID
+        chat.replaceLastQuestion(with: "hello")
+        try await ChatTests().wait { !chat.isAnswering }
+        #expect(recent.list().map(\.id) == [id])
+        #expect(recent.list().map(\.title) == ["hello"])
+        #expect(recent.turns(of: id)?.map(\.answer) == ["Canberra"])
+    }
+
     @Test func anOpenedChatContinuesInItsOwnEntry() async throws {
         let chat = try ChatTests().makeChat()
         recent.follow(chat)

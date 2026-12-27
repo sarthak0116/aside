@@ -3,9 +3,12 @@ import AppKit
 /// A floating window that takes typing without making Aside the active app.
 class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
-    var lastQuestion: () -> String? = { nil }
     /// Typing, a click, or closing. The tip has done its job then.
     var onUse: () -> Void = {}
+    /// Edits the last question. Returns false if there is none to edit.
+    var onEdit: () -> Bool = { false }
+    /// Returns true if Esc ended something in the box, so the box stays open.
+    var onEscape: () -> Bool = { false }
     let dropTarget = DropTarget()
     private let glass = NSGlassEffectView()
     /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
@@ -33,6 +36,8 @@ class BoxPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = true
+        // Aside is never the active app, so its tooltips would stay hidden.
+        allowsToolTipsWhenApplicationIsInactive = true
         // macOS would fade the box out. `playOpening` does the opening.
         animationBehavior = .none
 
@@ -104,7 +109,7 @@ class BoxPanel: NSPanel {
         let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53, upArrow: UInt16 = 126
         switch event.keyCode {
         case escapeKey:
-            orderOut(nil)
+            if !onEscape() { orderOut(nil) }
             return true
         case returnKey, enterKey:
             guard let editor, editor.isEditable else { return false }
@@ -116,19 +121,15 @@ class BoxPanel: NSPanel {
             }
             return true
         case upArrow:
-            guard let editor else { return false }
-            return Self.bringBack(lastQuestion(), in: editor, modifiers: event.modifierFlags)
+            guard let editor, Self.startsEdit(in: editor, modifiers: event.modifierFlags) else { return false }
+            return onEdit()
         default:
             return false
         }
     }
 
-    /// Fills an empty input with the last question, so it can be corrected without typing it again.
-    static func bringBack(_ question: String?, in editor: NSTextView, modifiers: NSEvent.ModifierFlags) -> Bool {
-        guard let question, editor.isEditable, editor.string.isEmpty,
-              modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
-        // Inserting it like typed text updates the draft and leaves the cursor at the end.
-        editor.insertText(question, replacementRange: editor.selectedRange())
-        return true
+    /// Only in an empty input, because in text the key moves the cursor.
+    static func startsEdit(in editor: NSTextView, modifiers: NSEvent.ModifierFlags) -> Bool {
+        editor.isEditable && editor.string.isEmpty && modifiers.isDisjoint(with: [.command, .option, .control, .shift])
     }
 }

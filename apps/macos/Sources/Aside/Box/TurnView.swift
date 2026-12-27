@@ -6,6 +6,7 @@ import SwiftUI
 struct TurnView: View {
     let turn: Turn
     let onFollow: ([AnswerStep]) -> Void
+    let onEdit: () -> Void
     /// The part of the answer typed out so far.
     let answer: String
     let status: Status?
@@ -37,8 +38,7 @@ struct TurnView: View {
                 .background(Color(nsColor: .labelColor).opacity(0.12 * flight.progress), in: .rect(cornerRadius: 15))
                 .modifier(FlightGlass(animatableData: flight.progress))
                 .modifier(flight)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.leading, 80)
+                .modifier(EditableQuestion(isEditable: isLast && isFinished, onEdit: onEdit))
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
                 switch block {
                 case .text(let text):

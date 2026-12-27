@@ -9,7 +9,7 @@ struct HoverStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { HoverLabel(configuration: configuration, outset: outset, lightsUp: lightsUp) }
 }
 
-private final class Hover: ObservableObject {
+final class Hover: ObservableObject {
     @Published var isOn = false
 }
 

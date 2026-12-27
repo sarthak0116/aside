@@ -17,6 +17,9 @@ final class BoxState: ObservableObject {
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onAddFiles: () -> Void = {}
+    @Published var edit: QuestionEdit?
+    var unusedEdit: UnusedEdit?
+    var onEdit: () -> Void = {}
     /// Where the text in the input starts, measured from the bottom left of the box, which does not move.
     var inputOrigin = CGPoint.zero
     @Published private(set) var flight = Flight()
@@ -24,16 +27,20 @@ final class BoxState: ObservableObject {
     func submit(to chat: Chat, reduceMotion: Bool = Motion.isReduced) {
         guard !chat.isAnswering else { return }
         // A file added a moment ago must not miss its question, so wait for it.
-        if let loading = chat.loading {
+        if edit == nil, let loading = chat.loading {
             let question = draft
             Task { @MainActor in
-                if await loading.value, draft == question { submit(to: chat) }
+                if await loading.value, draft == question, edit == nil { submit(to: chat) }
             }
             return
         }
         let lastID = chat.turns.last?.id
-        chat.send(draft)
-        draft = ""
+        if let edit {
+            submit(edit, to: chat)
+        } else {
+            chat.send(draft)
+            draft = ""
+        }
         hint = nil
         if chat.turns.last?.id != lastID, !reduceMotion {
             flight = Flight(progress: 0, start: inputOrigin, startScale: (textSize + 1) / textSize)
@@ -93,6 +100,9 @@ struct BoxView: View {
                 if let quote = chat.quote {
                     QuoteView(quote: quote, textSize: state.textSize) { chat.quote = nil }
                 }
+                if state.edit != nil {
+                    QuestionEditView(textSize: state.textSize) { state.cancelEdit() }
+                }
                 composer
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -136,6 +146,7 @@ struct BoxView: View {
                     TurnView(
                         turn: turn,
                         onFollow: state.onFollow,
+                        onEdit: state.onEdit,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
@@ -211,7 +222,7 @@ struct BoxView: View {
             TextField(
                 "Question",
                 text: $state.draft,
-                prompt: Text(Self.hint(for: chat.attachments) ?? state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
+                prompt: Text(state.edit.map { _ in "Your question…" } ?? Self.hint(for: chat.attachments) ?? state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
                 axis: .vertical
             )
