@@ -81,10 +81,10 @@ final class BoxController {
     private func moveToActiveScreen() {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
-        panel.setFrameTopLeftPoint(NSPoint(
-            x: area.midX - panel.frame.width / 2,
-            y: area.maxY - area.height * 0.2
-        ))
+        panel.box.origin = NSPoint(
+            x: area.midX - panel.box.width / 2,
+            y: area.maxY - area.height * 0.2 - panel.box.height
+        )
     }
 
     private func resize(to height: CGFloat) {
@@ -121,13 +121,13 @@ final class BoxController {
 
     /// Keeps the top edge still, so the box grows downwards, unless that would run off the screen.
     private func setHeight(_ height: CGFloat) {
-        var frame = panel.frame
+        var frame = panel.box
         guard height != frame.height else { return }
         frame.origin.y = frame.maxY - height
         frame.size.height = height
         if let area = panel.screen?.visibleFrame, frame.minY < area.minY, height <= area.height {
             frame.origin.y = area.minY
         }
-        panel.setFrame(frame, display: true)
+        panel.box = frame
     }
 }

@@ -57,7 +57,7 @@ struct OpeningTests {
         for _ in 0..<500 where panel.alphaValue < 1 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(panel.alphaValue == 1)
         // An animation only changes the picture for a while. These are what stays.
-        let layer = try #require(panel.contentView?.layer)
+        let layer = try #require(panel.contentView?.subviews.first?.layer)
         #expect(layer.opacity == 1)
         #expect(CATransform3DIsIdentity(layer.transform))
         panel.orderOut(nil)
@@ -66,19 +66,30 @@ struct OpeningTests {
     @Test func doesNotReplayWhenAlreadyOpen() throws {
         let panel = makePanel()
         panel.open()
-        let layer = try #require(panel.contentView?.layer)
+        let layer = try #require(panel.contentView?.subviews.first?.layer)
         layer.removeAnimation(forKey: "opening")
         panel.open()
         #expect(layer.animation(forKey: "opening") == nil)
         panel.orderOut(nil)
     }
 
-    @Test(arguments: [false, true]) func onlyFadesWithReduceMotion(reduceMotion: Bool) throws {
+    @Test func popsAboveFullSizeWithoutBeingCutOff() throws {
         let panel = makePanel()
-        panel.playOpening(reduceMotion: reduceMotion)
-        let opening = try #require(panel.contentView?.layer?.animation(forKey: "opening") as? CAAnimationGroup)
-        let keyPaths = opening.animations?.compactMap { ($0 as? CAPropertyAnimation)?.keyPath }
-        #expect(keyPaths == (reduceMotion ? ["opacity"] : ["opacity", "transform"]))
+        panel.box.size.height = 400
+        panel.playOpening(reduceMotion: false)
+        let glass = try #require(panel.contentView?.subviews.first), layer = try #require(glass.layer)
+        let pop = try #require(layer.animation(forKey: "opening") as? CAKeyframeAnimation)
+        let scales = try #require(pop.values as? [CATransform3D]).map(\.m11)
+        let largest = try #require(scales.max())
+        #expect(largest > 1 && scales.last == 1)
+        #expect(glass.frame.width * largest <= panel.frame.width)
+        #expect(glass.frame.height * largest <= panel.frame.height)
+    }
+
+    @Test func opensAtOnceWithReduceMotion() {
+        let panel = makePanel()
+        panel.playOpening(reduceMotion: true)
+        #expect(panel.contentView?.subviews.first?.layer?.animation(forKey: "opening") == nil)
     }
 }
 

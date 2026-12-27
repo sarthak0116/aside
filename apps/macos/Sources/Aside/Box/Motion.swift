@@ -1,27 +1,22 @@
 import AppKit
 import SwiftUI
 
-/// Every duration and curve in the box, so all movement feels like one family. Nothing bounces, and only
-/// a status repeats.
+/// Every duration and curve in the box, so all movement feels like one family. Only opening bounces,
+/// and only a status repeats.
 enum Motion {
-    static let open = 0.16
+    static let open = 0.24
     /// How long the box stays hidden first. An animation needs a frame or two to reach the screen.
     static let openDelay = 0.03
     /// Sending a question and growing or shrinking the box. They share a duration because they happen together.
-    static let move = 0.26
+    static let move = 0.34
     static let fade = 0.12
     /// How long each picture of a status symbol takes.
     static let statusStep = 0.6
-    /// macOS fades the box out itself, because of its animationBehavior. This is how long that takes.
-    static let systemClose = 0.17
 
     /// Starts at once and settles gently.
     private static let start = CGPoint(x: 0.215, y: 0.61), end = CGPoint(x: 0.355, y: 1)
     static let curve = UnitCurve.bezier(
         startControlPoint: UnitPoint(x: start.x, y: start.y), endControlPoint: UnitPoint(x: end.x, y: end.y)
-    )
-    static let layerCurve = CAMediaTimingFunction(
-        controlPoints: Float(start.x), Float(start.y), Float(end.x), Float(end.y)
     )
     static let moving = Animation.timingCurve(curve, duration: move)
     static let fading = Animation.timingCurve(curve, duration: fade)

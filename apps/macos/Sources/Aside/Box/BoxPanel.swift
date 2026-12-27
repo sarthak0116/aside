@@ -4,11 +4,19 @@ import AppKit
 class BoxPanel: NSPanel {
     var onSubmit: () -> Void = {}
     private let glass = NSGlassEffectView()
-    private var closedAt = 0.0
+    private static let overshoot = 1.04
+    /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
+    private static let room: CGFloat = 14
+
+    /// The part of the window that can be seen.
+    var box: NSRect {
+        get { frame.insetBy(dx: Self.room, dy: Self.room) }
+        set { setFrame(newValue.insetBy(dx: -Self.room, dy: -Self.room), display: true) }
+    }
 
     init(content: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 44),
+            contentRect: NSRect(x: 0, y: 0, width: BoxView.width, height: 44).insetBy(dx: -Self.room, dy: -Self.room),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -22,13 +30,16 @@ class BoxPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = true
-        // Fades the box out on closing, while typing already goes back to the app below. It does nothing on
-        // opening, so `playOpening` does that part.
-        animationBehavior = .utilityWindow
+        // macOS would fade the box out. `playOpening` does the opening.
+        animationBehavior = .none
 
-        glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
+        glass.cornerRadius = Self.cornerRadius(forHeight: box.height)
         glass.contentView = content
-        contentView = glass
+        let whole = NSView(frame: NSRect(origin: .zero, size: frame.size))
+        glass.frame = whole.bounds.insetBy(dx: Self.room, dy: Self.room)
+        glass.autoresizingMask = [.width, .height]
+        whole.addSubview(glass)
+        contentView = whole
         // The opening animation needs the layer before macOS would create it.
         glass.wantsLayer = true
     }
@@ -38,12 +49,7 @@ class BoxPanel: NSPanel {
 
     override func setFrame(_ frame: NSRect, display: Bool) {
         super.setFrame(frame, display: display)
-        glass.cornerRadius = Self.cornerRadius(forHeight: frame.height)
-    }
-
-    override func orderOut(_ sender: Any?) {
-        super.orderOut(sender)
-        closedAt = CACurrentMediaTime()
+        glass.cornerRadius = Self.cornerRadius(forHeight: box.height)
     }
 
     func open() {
@@ -55,36 +61,21 @@ class BoxPanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.openDelay) { self.alphaValue = 1 }
     }
 
-    /// Fades the box in while it grows slightly from its top edge. Only the picture moves, so the box takes
-    /// typing at once, and an interrupted animation cannot leave it hidden or out of place.
+    /// Pops up from the centre and goes slightly too far, like a macOS alert but faster. Only the picture moves,
+    /// so the box takes typing at once, and an interrupted animation cannot leave it at the wrong size.
     func playOpening(reduceMotion: Bool = Motion.isReduced) {
-        guard let layer = glass.layer else { return }
-        let now = CACurrentMediaTime()
-        // macOS cannot cancel its closing fade, so a quick reopening lets that end first.
-        let delay = max(Motion.openDelay, closedAt + Motion.systemClose - now)
-        let opening = CAAnimationGroup()
-        opening.beginTime = layer.convertTime(now, from: nil)
-        opening.duration = delay + Motion.open
-
-        let fade = CAKeyframeAnimation(keyPath: "opacity")
-        fade.values = [1, 0, 1]
-        fade.keyTimes = [0, NSNumber(value: delay / opening.duration), 1]
-        fade.timingFunctions = [CAMediaTimingFunction(name: .linear), Motion.layerCurve]
-        opening.animations = [fade]
-
-        if !reduceMotion {
-            let top = CATransform3DMakeTranslation(layer.bounds.midX, layer.bounds.maxY, 0)
-            let grow = CABasicAnimation(keyPath: "transform")
-            grow.fromValue = CATransform3DConcat(
-                CATransform3DInvert(top), CATransform3DConcat(CATransform3DMakeScale(0.97, 0.97, 1), top)
-            )
-            grow.beginTime = delay
-            grow.duration = Motion.open
-            grow.fillMode = .backwards
-            grow.timingFunction = Motion.layerCurve
-            opening.animations?.append(grow)
+        guard !reduceMotion, let layer = glass.layer else { return }
+        let centre = CATransform3DMakeTranslation(layer.bounds.midX, layer.bounds.midY, 0)
+        let pop = CAKeyframeAnimation(keyPath: "transform")
+        pop.values = [0.3, Self.overshoot, 1].map { scale in
+            CATransform3DConcat(CATransform3DInvert(centre), CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), centre))
         }
-        layer.add(opening, forKey: "opening")
+        pop.keyTimes = [0, 0.6, 1]
+        pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        pop.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + Motion.openDelay
+        pop.duration = Motion.open
+        pop.fillMode = .backwards
+        layer.add(pop, forKey: "opening")
     }
 
     // Borderless windows refuse typing unless they say otherwise.
