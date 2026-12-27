@@ -20,6 +20,7 @@ struct ChatTests {
         *hang*) text partial ;;
         *logout*) echo '{"type":"assistant","error":"authentication_failed"}'; result true api_error "Not logged in" ;;
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
+        *'<selection-'*'error 42'*'why?'*) text explained; result false completed explained ;;
         *crash*) exit 1 ;;
         *) text Can; text berra; result false completed Canberra ;;
       esac
@@ -252,6 +253,55 @@ struct ChatTests {
         try await wait { !chat.isAnswering }
         chat.startNewChat()
         #expect(chat.turns.isEmpty)
+    }
+
+    @Test func sendsTheQuoteWithOneQuestionOnly() async throws {
+        let chat = try makeChat()
+        chat.quote = Quote("error 42")
+        #expect(chat.turns.isEmpty)
+        chat.send("why?")
+        #expect(chat.quote == nil)
+        try await wait { !chat.isAnswering }
+        chat.send("why?")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.quote) == [Quote("error 42"), nil])
+        #expect(chat.turns.map(\.answer) == ["explained", "Canberra"])
+    }
+
+    @Test func keepsTheQuoteUntilThereIsAQuestion() throws {
+        let chat = try makeChat()
+        chat.quote = Quote("error 42")
+        chat.send(" \n ")
+        #expect(chat.turns.isEmpty)
+        #expect(chat.quote == Quote("error 42"))
+    }
+
+    @Test func retrySendsTheSameQuoteAndKeepsANewerOne() async throws {
+        let chat = try makeChat()
+        chat.quote = Quote("error 42")
+        chat.send("offline")
+        try await wait { !chat.isAnswering }
+        chat.quote = Quote("newer")
+        chat.retry()
+        #expect(chat.turns.map(\.quote) == [Quote("error 42")])
+        #expect(chat.quote == Quote("newer"))
+    }
+
+    @Test func remindsClaudeOfTheQuoteAfterARestart() async throws {
+        let chat = try makeChat()
+        chat.quote = Quote("error 42")
+        for question in ["why?", "crash", "after the restart"] {
+            chat.send(question)
+            try await wait { !chat.isAnswering }
+        }
+        #expect(chat.turns.map(\.answer) == ["explained", "", "explained"])
+    }
+
+    @Test func newChatClearsTheQuote() throws {
+        let chat = try makeChat()
+        chat.quote = Quote("error 42")
+        chat.startNewChat()
+        #expect(chat.quote == nil)
     }
 
     /// Uses the real `claude` and your plan. Run with `ASIDE_LIVE=1 swift test`.
