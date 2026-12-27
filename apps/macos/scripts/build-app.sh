@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/Aside.app. With --install, also copies it to /Applications.
+# Builds build/Aside.app. With --install, moves it to /Applications.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -16,6 +16,7 @@ echo "Built $PWD/$app"
 
 if [ "${1:-}" = "--install" ]; then
     rm -rf /Applications/Aside.app
-    cp -R "$app" /Applications/Aside.app
+    # Not a copy, because Spotlight and Start at login could then open the wrong one.
+    mv "$app" /Applications/Aside.app
     echo "Installed /Applications/Aside.app"
 fi
