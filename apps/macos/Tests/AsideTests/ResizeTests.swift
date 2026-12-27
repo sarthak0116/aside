@@ -33,7 +33,7 @@ struct ResizeTests {
         let right = try #require(edges.first { $0.position == .right })
         var calls: [String] = []
         right.onStart = { calls.append("start") }
-        right.onDrag = { _ in calls.append("drag") }
+        right.onDrag = { _, _ in calls.append("drag") }
         right.onEnd = { calls.append("end") }
         let room = panel.box.minX - panel.frame.minX
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
@@ -72,58 +72,105 @@ struct ResizeTests {
         }
     }
 
-    /// Presses, moves and releases the mouse on the real box, as macOS would.
-    @Test(arguments: [
-        (NSCursor.FrameResizePosition.topLeft, -1.0, 1.0), (.topRight, 1, 1), (.bottomLeft, -1, -1), (.bottomRight, 1, -1),
-    ]) func draggingACornerChangesTheWidthAndTheHeight(corner: NSCursor.FrameResizePosition, right: Double, up: Double) async throws {
-        let controller = BoxController(chat: Chat(findClaude: { nil }))
-        let panel = controller.panel
-        var saved: [Double] = []
-        controller.onResize = { saved = [$0, $1] }
-        var settings = AsideCore.Settings()
-        settings.height = 300
-        controller.apply(settings)
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
-        defer { panel.orderOut(nil) }
-        for _ in 0..<300 where panel.box.height != 300 { try await Task.sleep(for: .milliseconds(10)) }
-        let area = try #require(NSScreen.main).visibleFrame
-        panel.box.origin = NSPoint(x: area.minX + 150, y: area.minY + 150)
-        let start = panel.box
-        // On the round edge, 45 degrees around the corner.
-        let inset = 26 - 22 * 0.5.squareRoot()
-        var mouse = NSPoint(x: right > 0 ? start.maxX - inset : start.minX + inset, y: up > 0 ? start.maxY - inset : start.minY + inset)
-        for edge in try #require(panel.contentView).subviews.compactMap({ $0 as? ResizeEdge }) { edge.mouseLocation = { mouse } }
+    private static let corners: [(NSCursor.FrameResizePosition, Double, Double)] = [
+        (.topLeft, -1, 1), (.topRight, 1, 1), (.bottomLeft, -1, -1), (.bottomRight, 1, -1),
+    ]
 
-        func send(_ type: NSEvent.EventType) throws {
+    /// The real box, 520 by 300, and a mouse on one of its round corners.
+    @MainActor private final class Drag {
+        let controller = BoxController(chat: Chat(findClaude: { nil }))
+        var panel: BoxPanel { controller.panel }
+        var saved: [Double] = []
+        let area: NSRect
+        private var mouse = NSPoint.zero
+
+        init(right: Double, up: Double, above bottom: CGFloat = 250) async throws {
+            area = try #require(NSScreen.main).visibleFrame
+            controller.onResize = { [unowned self] in saved = [$0, $1] }
+            var settings = AsideCore.Settings()
+            settings.height = 300
+            controller.apply(settings)
+            panel.alphaValue = 0
+            panel.orderFrontRegardless()
+            for _ in 0..<300 where panel.box.height != 300 { try await Task.sleep(for: .milliseconds(10)) }
+            panel.box.origin = NSPoint(x: area.minX + 250, y: area.minY + bottom)
+            let box = panel.box
+            // On the round edge, 45 degrees around the corner.
+            let inset = 26 - 22 * 0.5.squareRoot()
+            mouse = NSPoint(x: right > 0 ? box.maxX - inset : box.minX + inset, y: up > 0 ? box.maxY - inset : box.minY + inset)
+            for edge in try #require(panel.contentView).subviews.compactMap({ $0 as? ResizeEdge }) {
+                edge.mouseLocation = { [unowned self] in mouse }
+            }
+        }
+
+        func send(_ type: NSEvent.EventType, option: Bool = false) async throws {
             panel.sendEvent(try #require(NSEvent.mouseEvent(
-                with: type, location: panel.convertPoint(fromScreen: mouse), modifierFlags: [], timestamp: 0,
+                with: type, location: panel.convertPoint(fromScreen: mouse), modifierFlags: option ? .option : [], timestamp: 0,
                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )))
+            try await Task.sleep(for: .milliseconds(30))
         }
-        /// Moves the mouse in small steps. The corner must follow each one.
-        func drag(_ width: Double, _ height: Double) async throws {
-            let box = panel.box
-            try send(.leftMouseDown)
+
+        func move(_ x: Double, _ y: Double, option: Bool = false) async throws {
+            mouse.x += x
+            mouse.y += y
+            try await send(.leftMouseDragged, option: option)
+        }
+    }
+
+    /// Presses, moves and releases the mouse on the real box, as macOS would.
+    @Test(arguments: corners)
+    func draggingACornerChangesTheWidthAndTheHeight(corner: NSCursor.FrameResizePosition, right: Double, up: Double) async throws {
+        let drag = try await Drag(right: right, up: up), panel = drag.panel
+        defer { panel.orderOut(nil) }
+        for (width, height) in [(8.0, 6.0), (-15, -12)] {
+            let start = panel.box
+            try await drag.send(.leftMouseDown)
             for step in 1...10 {
-                mouse.x += right * width / 10
-                mouse.y += up * height / 10
-                try send(.leftMouseDragged)
-                try await Task.sleep(for: .milliseconds(16))
-                let part = Double(step) / 10
-                #expect(panel.box.size == NSSize(width: box.width + width * part, height: box.height + height * part))
+                try await drag.move(right * width, up * height)
+                let count = Double(step)
                 // The opposite corner stays still.
-                #expect((right > 0 ? panel.box.minX : panel.box.maxX) == (right > 0 ? start.minX : start.maxX))
-                #expect((up > 0 ? panel.box.minY : panel.box.maxY) == (up > 0 ? start.minY : start.maxY))
+                #expect(panel.box == NSRect(
+                    x: right > 0 ? start.minX : start.minX - width * count, y: up > 0 ? start.minY : start.minY - height * count,
+                    width: start.width + width * count, height: start.height + height * count
+                ))
             }
-            try send(.leftMouseUp)
-            try await Task.sleep(for: .milliseconds(50))
+            try await drag.send(.leftMouseUp)
         }
-        try await drag(80, 60)
-        #expect(saved == [600, 360])
-        try await drag(-150, -120)
-        #expect(saved == [450, 240])
+        #expect(drag.saved == [450, 240])
         #expect(panel.box.size == NSSize(width: 450, height: 240))
+    }
+
+    @Test(arguments: corners)
+    func optionResizesFromAllSides(corner: NSCursor.FrameResizePosition, right: Double, up: Double) async throws {
+        let drag = try await Drag(right: right, up: up), panel = drag.panel, start = panel.box
+        defer { panel.orderOut(nil) }
+        try await drag.send(.leftMouseDown, option: true)
+        for step in 1...10 {
+            try await drag.move(right * 8, up * 6, option: true)
+            #expect(panel.box == start.insetBy(dx: -8 * CGFloat(step), dy: -6 * CGFloat(step)))
+        }
+        // Back past the start, so the box gets smaller than it was.
+        try await drag.move(right * -110, up * -90, option: true)
+        #expect(panel.box == start.insetBy(dx: 30, dy: 30))
+        // Letting go of Option brings the opposite corner back.
+        try await drag.move(right * 40, up * 40)
+        #expect(panel.box.size == NSSize(width: 530, height: 310))
+        #expect((right > 0 ? panel.box.minX : panel.box.maxX) == (right > 0 ? start.minX : start.maxX))
+        #expect((up > 0 ? panel.box.minY : panel.box.maxY) == (up > 0 ? start.minY : start.maxY))
+        try await drag.send(.leftMouseUp)
+        #expect(drag.saved == [530, 310])
+    }
+
+    /// The box opens just above the Dock. The input is at the bottom, and must not slide behind it.
+    @Test func optionStopsAtTheDockWhileTheTopFollowsTheMouse() async throws {
+        let drag = try await Drag(right: 1, up: 1, above: 12), panel = drag.panel, start = panel.box
+        defer { panel.orderOut(nil) }
+        try await drag.send(.leftMouseDown, option: true)
+        try await drag.move(0, 100, option: true)
+        #expect(panel.box.minY == drag.area.minY)
+        #expect(panel.box.maxY == start.maxY + 100)
+        try await drag.send(.leftMouseUp)
     }
 
     @Test func draggingOutwardsMakesTheBoxBigger() {
@@ -137,7 +184,7 @@ struct ResizeTests {
         let (panel, _) = makePanel()
         panel.grow(to: 200)
         #expect(panel.box.minY == 500)
-        panel.keepsTop = true
+        panel.stretch = (panel.box, 1)
         panel.grow(to: 250)
         #expect(panel.box.maxY == 700)
     }

@@ -11,8 +11,9 @@ class BoxPanel: NSPanel {
     /// Returns true if Esc ended something in the box, so the box stays open.
     var onEscape: () -> Bool = { false }
     let dropTarget = DropTarget()
-    /// While the bottom edge is dragged, the top edge stays still instead.
-    var keepsTop = false
+    /// While the user changes the height: the box before that, and how much of the change happens at its bottom edge,
+    /// from 0 to 1.
+    var stretch: (start: NSRect, bottomShare: CGFloat)?
     private let glass = NSGlassEffectView()
     /// Invisible space on each side, so the edges are not cut off while the box is slightly too big.
     private static let room: CGFloat = 14
@@ -94,7 +95,7 @@ class BoxPanel: NSPanel {
     /// Keeps the bottom edge still, so the input does not move, unless the top would leave the screen.
     func grow(to height: CGFloat) {
         var new = box
-        if keepsTop { new.origin.y = new.maxY - height }
+        if let stretch { new.origin.y = stretch.start.minY - (height - stretch.start.height) * stretch.bottomShare }
         new.size.height = height
         if let area = screen?.visibleFrame, new.maxY > area.maxY { new.origin.y = max(area.minY, area.maxY - height) }
         box = new

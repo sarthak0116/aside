@@ -13,8 +13,8 @@ final class ResizeEdge: NSView {
 
     let position: Position
     var onStart: () -> Void = {}
-    /// Gets how much bigger the box should be than at the start of the drag.
-    var onDrag: (CGSize) -> Void = { _ in }
+    /// Gets how far the edge was dragged outwards, and if the opposite edge should move too.
+    var onDrag: (_ growth: CGSize, _ movesBoth: Bool) -> Void = { _, _ in }
     var onEnd: () -> Void = {}
     var mouseLocation: () -> NSPoint = { NSEvent.mouseLocation }
     private var start: NSPoint?
@@ -86,7 +86,8 @@ final class ResizeEdge: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let start else { return }
         // Measured on the screen, because the window moves under the pointer.
-        onDrag(growth(from: start, to: mouseLocation()))
+        // macOS does this with Option for its own windows, but not for a window without a frame.
+        onDrag(growth(from: start, to: mouseLocation()), event.modifierFlags.contains(.option))
     }
 
     override func mouseUp(with event: NSEvent) {

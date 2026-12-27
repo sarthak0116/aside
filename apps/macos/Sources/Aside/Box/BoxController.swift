@@ -67,8 +67,8 @@ final class BoxController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.resize(to: $0) }
         for edge in panel.addEdges() {
-            edge.onStart = { [weak self, unowned edge] in self?.startResizing(with: edge) }
-            edge.onDrag = { [weak self, unowned edge] in self?.resize(with: edge, by: $0) }
+            edge.onStart = { [weak self] in self?.resizeStart = self?.panel.box }
+            edge.onDrag = { [weak self, unowned edge] in self?.resize(with: edge, by: $0, movesBoth: $1) }
             edge.onEnd = { [weak self] in self?.endResizing() }
         }
     }
@@ -89,19 +89,17 @@ final class BoxController {
         panel.box = panel.box.insetBy(dx: (panel.box.width - new) / 2, dy: 0)
     }
 
-    private func startResizing(with edge: ResizeEdge) {
-        resizeStart = panel.box
-        panel.keepsTop = edge.changesHeight && edge.touches(.bottom)
-    }
-
-    private func resize(with edge: ResizeEdge, by growth: CGSize) {
+    private func resize(with edge: ResizeEdge, by growth: CGSize, movesBoth: Bool) {
         guard let start = resizeStart, let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
         if edge.changesWidth {
             let widths = AsideCore.Settings.widths
-            width = min(max(start.width + growth.width, widths.lowerBound), widths.upperBound, area.width - 2 * Self.gap)
-                .rounded()
+            let (new, leftShare) = Self.stretch(
+                (start.minX, start.maxX), by: growth.width, movesLower: edge.touches(.left), movesBoth: movesBoth,
+                screen: (area.minX, area.maxX), limits: (widths.lowerBound, min(widths.upperBound, area.width - 2 * Self.gap))
+            )
+            width = new
             var box = panel.box
-            box.origin.x = edge.touches(.left) ? start.maxX - width : start.minX
+            box.origin.x = start.minX - (width - start.width) * leftShare
             box.size.width = width
             panel.box = box
         }
@@ -109,10 +107,28 @@ final class BoxController {
             let heights = AsideCore.Settings.heights
             // An empty box can go down to its one line.
             let lowest = chat.turns.isEmpty ? state.composerHeight : heights.lowerBound
-            height = min(max(start.height + growth.height, lowest), heights.upperBound, area.height - 2 * Self.gap)
-                .rounded()
+            let (new, bottomShare) = Self.stretch(
+                (start.minY, start.maxY), by: growth.height, movesLower: edge.touches(.bottom), movesBoth: movesBoth,
+                screen: (area.minY, area.maxY), limits: (lowest, min(heights.upperBound, area.height - 2 * Self.gap))
+            )
+            height = new
+            panel.stretch = (start, bottomShare)
             state.height = height
         }
+    }
+
+    /// The new length of one side of the box, and how much of the change happens at its lower end, from 0 to 1.
+    /// The dragged end follows the mouse. The other end stays still or moves as far, but not off the screen.
+    static func stretch(
+        _ side: (lower: CGFloat, upper: CGFloat), by growth: CGFloat, movesLower: Bool, movesBoth: Bool,
+        screen: (lower: CGFloat, upper: CGFloat), limits: (lower: CGFloat, upper: CGFloat)
+    ) -> (length: CGFloat, lowerShare: CGFloat) {
+        let growth = growth.rounded()
+        let room = max(0, movesLower ? screen.upper - side.upper : side.lower - screen.lower)
+        let other = movesBoth ? min(growth, room) : 0
+        let length = min(max(side.upper - side.lower + growth + other, limits.lower), limits.upper).rounded()
+        guard growth + other != 0 else { return (length, 0) }
+        return (length, (movesLower ? growth : other) / (growth + other))
     }
 
     /// The box has the height the user chose, or fits its chat. It never cuts off the input.
@@ -125,7 +141,7 @@ final class BoxController {
         // The last height is set on the next turn of the main queue.
         DispatchQueue.main.async { [self] in
             resizeStart = nil
-            panel.keepsTop = false
+            panel.stretch = nil
             // An empty box that was dragged down to about one line fits its chat again.
             if height < AsideCore.Settings.heights.lowerBound { height = 0 }
             state.height = height
