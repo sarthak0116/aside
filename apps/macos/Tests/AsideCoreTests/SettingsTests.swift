@@ -81,6 +81,16 @@ struct SettingsTests {
         try await wait { store.problem == nil && store.settings.model == .opus }
     }
 
+    @Test func savesNoChatsUntilTheFileCanBeRead() async throws {
+        for broken in [#"{ "saveChats": false, "#, #"{ "saveChats": "no" }"#] {
+            try write(broken)
+            let store = SettingsStore(file: file)
+            #expect(!store.settings.saveChats)
+            try write("{}")
+            try await wait { store.settings.saveChats }
+        }
+    }
+
     @Test func savingKeepsUnknownSettings() throws {
         try write(#"{"fromTheFuture": 1}"#)
         SettingsStore(file: file).update { $0.model = .haiku }
