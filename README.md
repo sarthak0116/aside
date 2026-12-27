@@ -36,6 +36,7 @@ open /Applications/Aside.app
 | Cmd+N | New chat |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Esc | Hide the box |
+| Up Arrow in an empty box | Edit the last question |
 
 The menu bar icon has options to change the shortcut and start Aside at login.
 
