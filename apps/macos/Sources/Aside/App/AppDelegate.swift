@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showAlert("There's a problem in settings.json", $0)
         }.store(in: &subscriptions)
         if store.isNew {
-            DispatchQueue.main.async { [self] in box.introduce(shortcut: shortcut ?? store.settings.shortcut) }
+            DispatchQueue.main.async { [self] in box.introduce(shortcut: shortcut) }
         }
         chat.$model.dropFirst().receive(on: DispatchQueue.main).sink { [store] model in
             store.update { $0.model = model }
@@ -84,16 +84,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return true
         }
         if let shortcut { globalShortcut.register(shortcut) }
-        showAlert("\(new.title) can't be used", "Another app may be using it. Choose Settings from the Aside menu to pick another.")
+        let old = shortcut.map { " \($0.title) still works." } ?? ""
+        let next = settingsWindow.isVisible ? "Press Change… to pick another." : "Choose Settings from the menu bar icon to pick another."
+        showAlert("\(new.title) can't be used", "Another app may be using it.\(old) \(next)")
         return false
     }
 
     @objc private func openSettings() {
         // Cmd+comma also works while a dialog is open.
         guard NSApp.modalWindow == nil else { return }
-        // The box floats over normal windows, so it would cover this one.
-        box.hide()
         settingsWindow.open()
+        // The box floats over normal windows. If it does not cover this one, it stays and shows each change.
+        if box.panel.box.intersects(settingsWindow.frame) { box.hide() }
     }
 
     private func openSettingsFile() {
@@ -214,7 +216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 date: isToday ? .omitted : .abbreviated, time: isToday ? .shortened : .omitted
             ))
         }
-        if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+        // The chat in the box is not listed. Without an action, the item is grey.
+        if menu.numberOfItems == 0 { menu.addItem(withTitle: "No Other Chats", action: nil, keyEquivalent: "") }
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Clear Recent Chats…", action: #selector(clearRecentChats), keyEquivalent: "").target = self
         return menu
     }

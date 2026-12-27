@@ -166,8 +166,9 @@ final class BoxController {
     }
 
     /// Shows the box once after installing, because a menu bar icon alone is easy to miss.
-    func introduce(shortcut: Shortcut) {
-        state.hint = "Ask Claude… \(shortcut.title) opens this"
+    /// The shortcut is nil if macOS refused it.
+    func introduce(shortcut: Shortcut?) {
+        state.hint = shortcut.map { "Ask Claude… \($0.title) opens and hides Aside" }
         show()
     }
 

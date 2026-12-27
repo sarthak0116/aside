@@ -39,20 +39,20 @@ public struct Shortcut: Equatable {
         self.flags = flags
     }
 
-    private static let modifiers: [(flag: NSEvent.ModifierFlags, name: String, carbon: Int)] = [
-        (.control, "control", controlKey), (.option, "option", optionKey),
-        (.shift, "shift", shiftKey), (.command, "cmd", cmdKey),
+    private static let modifiers: [(flag: NSEvent.ModifierFlags, name: String, symbol: String, carbon: Int)] = [
+        (.control, "control", "⌃", controlKey), (.option, "option", "⌥", optionKey),
+        (.shift, "shift", "⇧", shiftKey), (.command, "cmd", "⌘", cmdKey),
     ]
 
-    private var usedModifiers: [(flag: NSEvent.ModifierFlags, name: String, carbon: Int)] {
+    private var usedModifiers: [(flag: NSEvent.ModifierFlags, name: String, symbol: String, carbon: Int)] {
         Self.modifiers.filter { flags.contains($0.flag) }
     }
 
     /// The form used in the settings file.
     public var text: String { (usedModifiers.map(\.name) + [keyName]).joined(separator: "+") }
 
-    /// The form shown to the user, such as "Option+Shift+Space".
-    public var title: String { text.split(separator: "+").map(\.capitalized).joined(separator: "+") }
+    /// The form shown to the user, such as "⌥⇧Space".
+    public var title: String { usedModifiers.map(\.symbol).joined() + keyName.capitalized }
 
     public var carbonModifiers: UInt32 { usedModifiers.reduce(0) { $0 | UInt32($1.carbon) } }
 
