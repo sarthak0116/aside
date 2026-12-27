@@ -55,7 +55,7 @@ final class BoxState: ObservableObject {
 
 struct BoxView: View {
     static let width: CGFloat = 520
-    static let maxConversationHeight: CGFloat = 320
+    static let maxConversationHeight: CGFloat = 420
     private static let conversationSpace = "conversation"
     static let space = "box"
 
