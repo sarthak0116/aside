@@ -26,6 +26,9 @@ struct CopiedAnswer {
             case .code(_, let code):
                 plainBlocks.append(code)
                 rich.append(NSAttributedString(string: code, attributes: Self.attributes(intent: .code, link: nil)))
+            case .drawing(let svg, _):
+                plainBlocks.append(Drawing.label(of: svg))
+                rich.append(NSAttributedString(string: Drawing.label(of: svg), attributes: [.font: Self.font()]))
             }
         }
         plain = plainBlocks.joined(separator: "\n\n")

@@ -33,4 +33,30 @@ struct AnswerBlockTests {
         #expect(runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized })
         #expect(runs.contains { $0.link == URL(string: "https://example.com") })
     }
+
+    @Test func recognisesDrawings() {
+        let svg = "<svg viewBox=\"0 0 9 9\">\n<title>Fox</title></svg>"
+        #expect(AnswerBlock.parse("Here:\n```svg\n\(svg)\n```") == [.text("Here:"), .drawing(svg: svg, isComplete: true)])
+        #expect(AnswerBlock.parse("```svg\n\(svg)") == [.drawing(svg: svg, isComplete: false)])
+        #expect(AnswerBlock.parse("```svg") == [.drawing(svg: "", isComplete: false)])
+        #expect(AnswerBlock.parse("```SVG\n<?xml version=\"1.0\"?>\n```") == [.drawing(svg: "<?xml version=\"1.0\"?>", isComplete: true)])
+    }
+
+    /// Part of a drawing cannot be shown as a picture.
+    @Test func keepsPartsOfDrawingsAsCode() {
+        #expect(AnswerBlock.parse("```svg\n<path d=\"M0 0\"/>\n```") == [.code(language: "svg", "<path d=\"M0 0\"/>")])
+        #expect(AnswerBlock.parse("```xml\n<svg/>\n```") == [.code(language: "xml", "<svg/>")])
+    }
+
+    @Test func readsTheTitleOfADrawingAloud() {
+        #expect(AnswerBlock.plainText("Done:\n```svg\n<svg><title>A fox</title></svg>\n```") == "Done:\nDrawing: A fox")
+        #expect(AnswerBlock.plainText("```svg\n<svg></svg>\n```") == "Drawing")
+    }
+
+    @Test func findsAnswersThatAreOnlyADrawing() {
+        #expect(AnswerBlock.onlyDrawing(in: "```svg\n<svg/>\n```\n") == "<svg/>")
+        #expect(AnswerBlock.onlyDrawing(in: "Hi\n```svg\n<svg/>\n```") == nil)
+        #expect(AnswerBlock.onlyDrawing(in: "```svg\n<svg") == "<svg")
+        #expect(AnswerBlock.onlyDrawing(in: "```sh\nls\n```") == nil)
+    }
 }

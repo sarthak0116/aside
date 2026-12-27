@@ -75,4 +75,10 @@ struct CopierTests {
         #expect(pasteboard.data(forType: .rtf) == nil)
         #expect(copier.copiedID == "b")
     }
+
+    @Test func copiesTheTitleOfADrawingInsideAnAnswer() throws {
+        Copier(pasteboard: pasteboard).copy(answer: "Here:\n```svg\n<svg><title>A fox</title></svg>\n```", id: "a")
+        #expect(pasteboard.string(forType: .string) == "Here:\n\nDrawing: A fox")
+        #expect(try richText().string == "Here:\n\nDrawing: A fox")
+    }
 }

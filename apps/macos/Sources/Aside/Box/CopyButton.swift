@@ -27,6 +27,12 @@ final class Copier: ObservableObject {
         showCopied(id)
     }
 
+    func copy(_ picture: RenderedDrawing, id: String) {
+        pasteboard.clearContents()
+        pasteboard.setData(picture.png, forType: .png)
+        showCopied(id)
+    }
+
     private func showCopied(_ id: String) {
         copiedID = id
         reset?.cancel()
@@ -37,6 +43,7 @@ final class Copier: ObservableObject {
 }
 
 struct CopyButton: View {
+    var title = "Copy"
     let id: String
     let textSize: Double
     @ObservedObject var copier: Copier
@@ -44,7 +51,7 @@ struct CopyButton: View {
 
     var body: some View {
         Button(action: copy) {
-            Text(copier.copiedID == id ? "Copied" : "Copy")
+            Text(copier.copiedID == id ? "Copied" : title)
                 .font(.system(size: textSize - 2, weight: .medium))
                 .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(minHeight: 24)
