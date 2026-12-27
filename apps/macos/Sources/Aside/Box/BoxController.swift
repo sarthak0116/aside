@@ -147,10 +147,11 @@ final class BoxController {
         return (length, (movesLower ? growth : other) / (growth + other))
     }
 
-    /// The box has the height the user chose, or fits its chat. It never cuts off the input.
+    /// The box has the height the user chose, or fits its chat. It never cuts off the input or the header.
     static func boxHeight(chosen: CGFloat, composer: CGFloat, conversation: CGFloat) -> CGFloat {
-        guard chosen > 0 else { return composer + min(conversation, BoxView.maxConversationHeight) }
-        return max(chosen, composer + min(conversation, BoxView.minConversationHeight))
+        let input = composer + (conversation > 0 ? BoxView.headerHeight : 0)
+        guard chosen > 0 else { return input + min(conversation, BoxView.maxConversationHeight) }
+        return max(chosen, input + min(conversation, BoxView.minConversationHeight))
     }
 
     private func endResizing() {

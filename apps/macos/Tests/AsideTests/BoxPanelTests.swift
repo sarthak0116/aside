@@ -55,6 +55,30 @@ struct BoxPanelTests {
         #expect((panel.firstResponder as? NSTextView)?.string == "hi")
     }
 
+    /// The corner that resizes the box must not take the click.
+    @Test func newChatIsInTheTopRightCorner() async throws {
+        let chat = Chat(findClaude: { nil })
+        let controller = BoxController(chat: chat), panel = controller.panel
+        panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        chat.send("hello")
+        // Until the box has grown.
+        try await Task.sleep(for: .seconds(1.5))
+        let room = panel.box.minX - panel.frame.minX
+        // Near the side of the button that is closest to the corner.
+        let place = NSPoint(x: room + panel.box.width - 16, y: room + panel.box.height - 16)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            panel.sendEvent(try #require(NSEvent.mouseEvent(
+                with: type, location: place, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )))
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(chat.turns.isEmpty)
+        #expect(!chat.lastChat.isEmpty)
+    }
+
     @Test func pageKeysScrollAndCmdWCloses() throws {
         let panel = BoxPanel(content: NSView())
         panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
