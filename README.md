@@ -45,6 +45,10 @@ When an answer is a list of steps, press Follow to see one step at a time in a s
 
 Other settings are in a file. See [Settings](docs/settings.md).
 
+## Recent chats
+
+Aside keeps your last 20 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one from Recent Chats in the menu bar menu, or choose Clear Recent Chats there to delete them all. Files and images are not saved, only their names. To save nothing, set [`saveChats`](docs/settings.md) to `false`.
+
 ## Ask about selected text
 
 Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.

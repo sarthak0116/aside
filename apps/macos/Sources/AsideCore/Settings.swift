@@ -5,6 +5,8 @@ public struct Settings: Equatable {
     /// How solid the glass is, from 0 (clear) to 1 (solid).
     public var glassTint = 0.5
     public var model = ClaudeModel.sonnet
+    /// Keeps the last chats on this Mac.
+    public var saveChats = true
     public var shortcut = Shortcut.standard
     public static let textSizes = 11.0...20.0
     /// The size of answers in points. Other text scales with it.
@@ -15,7 +17,7 @@ public struct Settings: Equatable {
 
     var json: [String: Any] {
         [
-            "glassTint": glassTint, "model": model.rawValue, "shortcut": shortcut.text,
+            "glassTint": glassTint, "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
             "textSize": textSize, "typingAnimation": typingAnimation,
         ]
     }
@@ -45,6 +47,7 @@ public struct Settings: Equatable {
         read("model", into: \.model, expected: ClaudeModel.allCases.map(\.rawValue).formatted(.list(type: .or))) {
             ($0 as? String).flatMap { ClaudeModel(rawValue: $0.lowercased()) }
         }
+        read("saveChats", into: \.saveChats, expected: "true or false", convert: bool)
         read("shortcut", into: \.shortcut, expected: "a key with cmd, option or control, such as option+shift+space") {
             ($0 as? String).flatMap(Shortcut.init(text:))
         }

@@ -48,7 +48,8 @@ struct SettingsTests {
         func read(_ json: String) -> (settings: Settings, problems: [String]) {
             Settings.read(Data(json.utf8), current: Settings())
         }
-        let good = read(#"{"glassTint": 1, "textSize": 16}"#)
+        let good = read(#"{"glassTint": 1, "textSize": 16, "saveChats": false}"#)
+        #expect(!good.settings.saveChats)
         #expect(good.settings.glassTint == 1)
         #expect(good.settings.textSize == 16)
         #expect(good.problems.isEmpty)
@@ -78,6 +79,16 @@ struct SettingsTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == #"{"model": "opus""#)
         try write(#"{"model": "opus"}"#)
         try await wait { store.problem == nil && store.settings.model == .opus }
+    }
+
+    @Test func savesNoChatsUntilTheFileCanBeRead() async throws {
+        for broken in [#"{ "saveChats": false, "#, #"{ "saveChats": "no" }"#] {
+            try write(broken)
+            let store = SettingsStore(file: file)
+            #expect(!store.settings.saveChats)
+            try write("{}")
+            try await wait { store.settings.saveChats }
+        }
     }
 
     @Test func savingKeepsUnknownSettings() throws {
