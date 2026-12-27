@@ -66,6 +66,8 @@ final class ClaudeProcess {
             }
         }
         try process.run()
+        // The reply has the names of the models. It costs no tokens.
+        control(["subtype": "initialize"])
     }
 
     static func arguments(model: ClaudeModel) -> [String] {

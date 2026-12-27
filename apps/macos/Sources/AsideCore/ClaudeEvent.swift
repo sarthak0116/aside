@@ -2,6 +2,8 @@ import Foundation
 
 /// The parts of `claude`'s stream-json output that Aside uses.
 public enum ClaudeEvent: Equatable {
+    /// What `claude` calls each model, with its version, such as "Opus 5.6".
+    case modelNames([ClaudeModel: String])
     case textStarted
     case text(String)
     case searching
@@ -31,6 +33,17 @@ public enum ClaudeEvent: Equatable {
                   info["status"] as? String == "rejected" else { return nil }
             let seconds = info["resetsAt"] as? Double
             self = .limitReached(resetsAt: seconds.map(Date.init(timeIntervalSince1970:)))
+        case "control_response":
+            guard let response = json["response"] as? [String: Any],
+                  let details = response["response"] as? [String: Any],
+                  let models = details["models"] as? [[String: Any]] else { return nil }
+            var names: [ClaudeModel: String] = [:]
+            for model in models {
+                guard let known = (model["value"] as? String).flatMap(ClaudeModel.init),
+                      let name = model["displayName"] as? String, name.hasPrefix(known.name) else { continue }
+                names[known] = name
+            }
+            self = .modelNames(names)
         case "system":
             // A retry without an HTTP status means the server was never reached.
             guard json["subtype"] as? String == "api_retry",

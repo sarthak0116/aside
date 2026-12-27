@@ -18,6 +18,8 @@ final class Tips: ObservableObject {
     private(set) lazy var panel = TipPanel()
     private var next: DispatchWorkItem?
     private(set) var isShown = false
+    /// While a menu is open, which would lie under the tip.
+    var isMuted = false
 
     func enter(_ id: AnyHashable, _ tip: Tip, at place: CGRect) {
         (self.id, self.tip, self.place) = (id, tip, place)
@@ -56,45 +58,23 @@ final class Tips: ObservableObject {
     }
 
     private func show() {
-        guard let place else { return }
+        guard let place, !isMuted else { return }
         panel.show(tip, above: place.offsetBy(dx: box().minX, dy: box().minY), in: box(), glides: isShown)
         isShown = true
     }
 }
 
-/// A small piece of glass above the box. It never takes clicks or typing.
-final class TipPanel: NSPanel {
-    /// Invisible space on each side, so the edges are not cut off while the tip is slightly too big.
-    private static let room: CGFloat = 6
-    private let glass = NSGlassEffectView()
+/// Says what the button under it does. It never takes clicks.
+final class TipPanel: GlassPanel {
     private let label = NSHostingView(rootView: TipLabel(tip: Tip(text: "")))
 
     init() {
-        // Any size but zero, which would break the resizing of the glass.
-        let size = NSRect(x: 0, y: 0, width: 100, height: 40)
-        super.init(contentRect: size, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = false
-        hidesOnDeactivate = false
-        isReleasedWhenClosed = false
-        ignoresMouseEvents = true
-        animationBehavior = .none
         label.sizingOptions = .intrinsicContentSize
-        glass.contentView = label
-        glass.autoresizingMask = [.width, .height]
-        let layers = NSView(frame: size)
-        glass.frame = layers.bounds.insetBy(dx: Self.room, dy: Self.room)
-        layers.addSubview(glass)
-        contentView = layers
-        glass.wantsLayer = true
+        super.init(content: label)
+        ignoresMouseEvents = true
         // VoiceOver reads the button itself.
         setAccessibilityElement(false)
     }
-
-    override var canBecomeKey: Bool { false }
 
     func show(_ tip: Tip, above button: NSRect, in box: NSRect, glides: Bool) {
         label.rootView = TipLabel(tip: tip)
@@ -111,8 +91,7 @@ final class TipPanel: NSPanel {
             setFrame(frame, display: true)
         }
         guard !glides else { return }
-        orderFrontRegardless()
-        if !Motion.isReduced, let layer = glass.layer { Motion.pop(layer, room: Self.room) }
+        popUp()
     }
 
     /// Centred above the button, but not past the sides of the box, and never across its top edge.
@@ -157,6 +136,15 @@ extension View {
     func tip(_ text: String, keys: String = "") -> some View { modifier(TipModifier(tip: Tip(text: text, keys: keys))) }
 }
 
+extension GeometryProxy {
+    /// Measured from the bottom left of the box, which does not move.
+    var placeInBox: CGRect {
+        let frame = frame(in: .named(BoxView.space))
+        let height = bounds(of: .named(BoxView.space))?.height ?? 0
+        return CGRect(x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height)
+    }
+}
+
 private struct TipModifier: ViewModifier {
     private final class Target: ObservableObject {
         var place = CGRect.zero
@@ -169,11 +157,7 @@ private struct TipModifier: ViewModifier {
     func body(content: Content) -> some View {
         let id = AnyHashable(ObjectIdentifier(target))
         content
-            .onGeometryChange(for: CGRect.self, of: { button in
-                let frame = button.frame(in: .named(BoxView.space))
-                let height = button.bounds(of: .named(BoxView.space))?.height ?? 0
-                return CGRect(x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height)
-            }) {
+            .onGeometryChange(for: CGRect.self, of: { $0.placeInBox }) {
                 target.place = $0
                 tips?.update(id, tip, at: $0)
             }

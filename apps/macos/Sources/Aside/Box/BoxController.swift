@@ -6,6 +6,7 @@ import SwiftUI
 /// Shows, hides and sizes the box.
 final class BoxController {
     let missedAnswer: MissedAnswer
+    let menu: ModelMenu
     private let chat: Chat
     private let state = BoxState()
     private let typewriter = Typewriter()
@@ -29,8 +30,9 @@ final class BoxController {
 
     init(chat: Chat) {
         self.chat = chat
+        menu = ModelMenu(chat: chat)
         let hostingView = NSHostingView(rootView: BoxView(
-            chat: chat, state: state, typewriter: typewriter, reader: state.reader,
+            chat: chat, state: state, typewriter: typewriter, reader: state.reader, menu: menu,
             onNewChat: { [chat, state, typewriter] in
                 chat.startNewChat(shownCount: typewriter.shownCount)
                 state.openCount += 1
@@ -48,6 +50,10 @@ final class BoxController {
             self?.show()
         }
         state.tips.box = { [panel] in panel.box }
+        menu.box = { [panel] in panel.box }
+        menu.onToggle = { [state] in state.tips.isMuted = $0 }
+        panel.onEvent = { [menu] in menu.handle($0) }
+        panel.onLeave = { [menu] in menu.close() }
         panel.onUse = { [state] in state.tips.hide() }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         panel.onEdit = { [weak self] in self?.editLastQuestion() ?? false }
@@ -73,8 +79,8 @@ final class BoxController {
         }
     }
 
-    /// Every window that can show a part of the chat.
-    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel] }
+    /// Every window that can show a part of the chat, or that the box is open.
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel] }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation

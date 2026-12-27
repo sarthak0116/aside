@@ -25,7 +25,7 @@ struct MissedAnswerTests {
         while read -r line; do
           case "$line" in
             *crash*) exit 1 ;;
-            *hang*|*interrupt*) ;;
+            *hang*|*interrupt*|*initialize*) ;;
             *) echo '{"type":"result","is_error":false,"result":""}' ;;
           esac
         done

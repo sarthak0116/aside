@@ -45,6 +45,8 @@ public final class Chat: ObservableObject {
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
     }
+    /// Empty until `claude` has started for the first time.
+    @Published private var modelNames: [ClaudeModel: String] = [:]
     /// Goes with the next question. It is never sent on its own.
     @Published public var quote: Quote?
     /// Go with the next question, like the quote.
@@ -79,6 +81,9 @@ public final class Chat: ObservableObject {
         self.slowDelay = slowDelay
         self.findClaude = findClaude
     }
+
+    /// With the version, as soon as `claude` has told it.
+    public func name(of model: ClaudeModel) -> String { modelNames[model] ?? model.name }
 
     /// Starts `claude` early so the first answer comes quickly.
     public func prepare() {
@@ -299,12 +304,18 @@ public final class Chat: ObservableObject {
 
     private func handle(_ event: ClaudeEvent, from sender: ClaudeProcess) {
         guard sender === process else { return }
+        if case .modelNames(let names) = event {
+            modelNames = names
+            return
+        }
         if case .finished = event { unfinished -= 1 }
         // While an earlier, stopped question is still finishing, its events are not for the current turn.
         let isForCurrentTurn = if case .finished = event { unfinished == 0 } else { unfinished == 1 }
         guard isAnswering, isForCurrentTurn, let index = turns.indices.last else { return }
 
         switch event {
+        case .modelNames:
+            break
         case .textStarted:
             if !turns[index].answer.isEmpty { turns[index].answer += "\n\n" }
         case .text(let text):
