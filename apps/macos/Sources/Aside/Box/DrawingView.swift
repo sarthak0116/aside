@@ -5,7 +5,7 @@ import SwiftUI
 /// A drawing in an answer. Its source is never shown.
 struct DrawingView: View {
     /// Small enough to be seen whole, together with the question and a sentence above it.
-    private static let maxHeight: CGFloat = 196
+    private static let maxHeight: CGFloat = 204
 
     /// Nil until the whole drawing has arrived.
     let svg: String?
@@ -34,7 +34,7 @@ struct DrawingView: View {
             if let svg, loader.isDone {
                 HStack(spacing: 4) {
                     if let picture = loader.picture {
-                        CopyButton(label: "Copy Drawing", id: id, textSize: textSize, copier: copier) { copier.copy(picture, id: id) }
+                        CopyButton(symbol: "photo.on.rectangle", label: "Copy Drawing", id: id, textSize: textSize, copier: copier) { copier.copy(picture, id: id) }
                         IconButton(symbol: "square.and.arrow.down", label: "Save Drawing…", size: textSize - 2, action: picture.save)
                     }
                     CopyButton(

@@ -21,6 +21,7 @@ struct CopiedAnswer {
             }
         }
         for block in AnswerBlock.parse(markdown) {
+            if block == .rule { continue }
             if rich.length > 0 { rich.append(NSAttributedString(string: "\n\n", attributes: [.font: Self.font()])) }
             switch block {
             case .text(let text): add(AnswerBlock.format(text))
@@ -31,6 +32,19 @@ struct CopiedAnswer {
                     lines += AnswerBlock.format(item.text)
                 }
                 add(lines)
+            case .table(let rows):
+                var lines = AttributedString()
+                for (index, row) in rows.enumerated() {
+                    if index > 0 { lines += AttributedString("\n") }
+                    for (column, cell) in row.enumerated() {
+                        // Spreadsheets put each part between tabs in its own cell.
+                        if column > 0 { lines += AttributedString("\t") }
+                        lines += AnswerBlock.format(cell)
+                    }
+                }
+                add(lines)
+            case .quote(let text): add(AnswerBlock.format(text))
+            case .rule: break
             case .code(_, let code):
                 plainBlocks.append(code)
                 rich.append(NSAttributedString(string: code, attributes: Self.attributes(intent: .code, link: nil)))

@@ -33,6 +33,7 @@ struct CopierTests {
         Steps
 
         1. Open the site (https://example.com/a) or https://example.com
+
         • Run ls
           • deeper
 
@@ -40,6 +41,12 @@ struct CopierTests {
 
         Done
         """)
+    }
+
+    @Test func copiesTablesForSpreadsheets() throws {
+        Copier(pasteboard: pasteboard).copy(answer: "> Hi\n\n---\n\n| **a** | b |\n|---|---|\n| 1 | 2 |", id: "a")
+        #expect(pasteboard.string(forType: .string) == "Hi\n\na\tb\n1\t2")
+        #expect(try richText().string == "Hi\n\na\tb\n1\t2")
     }
 
     @Test func copiesFormulasAsLaTeX() throws {

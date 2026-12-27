@@ -8,10 +8,15 @@ public struct ListItem: Equatable {
     public fileprivate(set) var text: String
 }
 
-/// A piece of an answer: ordinary text, a list, a code block, a formula or a drawing.
+/// A piece of an answer, such as ordinary text, a list or a code block.
 public enum AnswerBlock: Equatable {
     case text(String)
     case list([ListItem])
+    /// The first row is the header.
+    case table([[String]])
+    case quote(String)
+    /// A line between two parts of an answer.
+    case rule
     case code(language: String, String)
     /// A LaTeX formula on its own lines.
     case math(String)
@@ -24,6 +29,8 @@ public enum AnswerBlock: Equatable {
         var blocks: [AnswerBlock] = []
         var lines: [Substring] = []
         var language: String?
+        /// Code inside a list item is indented like the item, and so is the text after it. That is not part of them.
+        var fenceIndent = 0
 
         func finishBlock(isClosed: Bool = false) {
             let content = lines.joined(separator: "\n")
@@ -42,8 +49,12 @@ public enum AnswerBlock: Equatable {
             if trimmed.hasPrefix("```") {
                 finishBlock(isClosed: true)
                 language = language == nil ? String(trimmed.dropFirst(3)) : nil
+                fenceIndent = line.prefix { $0 == " " }.count
             } else {
-                lines.append(line)
+                let indent = line.prefix { $0 == " " }.count
+                // The list item has ended.
+                if language == nil, indent < fenceIndent, !trimmed.isEmpty { fenceIndent = 0 }
+                lines.append(line.dropFirst(min(fenceIndent, indent)))
             }
         }
         finishBlock()
@@ -81,18 +92,52 @@ public enum AnswerBlock: Equatable {
             items = []
         }
 
-        for line in Formula.joinLines(content.split(separator: "\n", omittingEmptySubsequences: false)) {
+        let allLines = Formula.joinLines(content.split(separator: "\n", omittingEmptySubsequences: false))
+        var isInTable = false
+        for (index, line) in allLines.enumerated() {
+            // Only for speed, because this runs for every line of the answer in every frame.
+            let first = line.utf8.first { $0 != 32 && $0 != 9 }.map { Character(UnicodeScalar($0)) }
+            if first == "|", isInTable || startsTable(allLines[index...]) {
+                if isInTable, case .table(let rows) = blocks.last {
+                    if rows.count > 1 || !isTableDivider(line) { blocks[blocks.count - 1] = .table(rows + [cells(of: line)]) }
+                } else {
+                    finishText()
+                    finishList()
+                    blocks.append(.table([cells(of: line)]))
+                    isInTable = true
+                }
+                continue
+            }
+            isInTable = false
+            if first == "-" || first == "*" || first == "_", line.wholeMatch(of: #/ {0,3}([-*_])( *\1){2,} */#) != nil {
+                finishText()
+                finishList()
+                blocks.append(.rule)
+                continue
+            }
+            if first == ">", let quote = line.wholeMatch(of: #/ {0,3}> ?(.*)/#) {
+                // Still the same quote if nothing came after it.
+                if lines.isEmpty, items.isEmpty, case .quote(let text) = blocks.last {
+                    blocks[blocks.count - 1] = .quote(text + "\n" + quote.1)
+                } else {
+                    finishText()
+                    finishList()
+                    blocks.append(.quote(String(quote.1)))
+                }
+                continue
+            }
             // An indented formula is part of the list item above it.
             if items.isEmpty || line.first?.isWhitespace != true, let formula = Formula.block(in: [line], at: 0) {
                 finishText()
                 finishList()
                 let latex = formula.latex.trimmingCharacters(in: .whitespaces)
                 blocks.append(.math(latex.replacing(Formula.lineSeparator, with: "\n")))
-            // The first check is only for speed, because this runs for every line of the answer in every frame.
-            } else if line.utf8.first(where: { $0 != 32 && $0 != 9 }).map({ "-*+0123456789".utf8.contains($0) }) == true,
+            } else if let first, "-*+0123456789".contains(first),
                       let item = line.replacing("\t", with: "    ").wholeMatch(of: #/( *)([-*+]|\d{1,3}[.)]) +(.*)/#) {
                 finishText()
                 let marker = item.2.first!.isNumber ? String(item.2) : "•"
+                // Numbers right after bullets are another list.
+                if let first = items.first, first.indent == item.1.count, (first.marker == "•") != (marker == "•") { finishList() }
                 items.append(ListItem(indent: item.1.count, marker: marker, text: String(item.3)))
             } else if items.isEmpty {
                 lines.append(line)
@@ -109,12 +154,36 @@ public enum AnswerBlock: Equatable {
         return blocks
     }
 
+    /// A divider follows the first row. Until that has arrived, a row at the end of the answer counts too,
+    /// so a table does not start as raw text.
+    private static func startsTable(_ lines: ArraySlice<Substring>) -> Bool {
+        guard let first = lines.first, let next = lines.dropFirst().first else { return lines.first?.hasPrefix("| ") == true }
+        return next.isEmpty ? lines.count == 2 && first.hasPrefix("| ") : isTableDivider(next)
+    }
+
+    private static func isTableDivider(_ line: Substring) -> Bool {
+        line.contains("|") && line.allSatisfy { "|-: ".contains($0) }
+    }
+
+    private static func cells(of row: Substring) -> [String] {
+        // \| is a normal character in a cell.
+        let bar: Character = "\u{E001}"
+        var row = row.trimmingCharacters(in: .whitespaces).replacing("\\|", with: String(bar)).dropFirst()
+        if row.last == "|" { row.removeLast() }
+        return row.split(separator: "|", omittingEmptySubsequences: false).map {
+            $0.trimmingCharacters(in: .whitespaces).replacing(String(bar), with: "|")
+        }
+    }
+
     /// The answer without Markdown symbols, for reading aloud.
     public static func plainText(_ markdown: String) -> String {
-        parse(markdown).map {
+        parse(markdown).compactMap {
             switch $0 {
             case .text(let text): String(format(text).characters)
             case .list(let items): items.map { "\($0.marker) \(String(format($0.text).characters))" }.joined(separator: "\n")
+            case .table(let rows): rows.map { $0.map { String(format($0).characters) }.joined(separator: ", ") }.joined(separator: "\n")
+            case .quote(let text): String(format(text).characters)
+            case .rule: nil
             case .code(_, let code): code
             case .math(let latex): latex
             case .drawing(let svg, _): Drawing.label(of: svg)

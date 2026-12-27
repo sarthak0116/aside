@@ -16,9 +16,10 @@ public struct AnswerStep: Equatable {
             switch block {
             case .text(let text): texts.append(text)
             case .list(let items): texts += items.map(\.text)
+            case .quote(let text): texts.append(text)
             case .code(_, let code): codes.append(code)
-            // The picture or formula stays in the chat.
-            case .drawing, .math: break
+            // These stay in the chat.
+            case .drawing, .math, .table, .rule: break
             }
         }
         code = codes.isEmpty ? nil : codes.joined(separator: "\n")

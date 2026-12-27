@@ -24,7 +24,7 @@ final class Announcer {
 
     static func announcement(for turn: Turn?, isAnswering: Bool, isSlow: Bool = false) -> String? {
         guard let turn else { return nil }
-        if isAnswering { return isSlow ? "Taking longer than usual" : "Thinking" }
+        if isAnswering { return isSlow ? Status.slow.title : "Thinking" }
         if let problem = turn.problem { return "\(problem.title). \(problem.message)" }
         if turn.wasStopped { return "Stopped" }
         return turn.answer.isEmpty ? nil : AnswerBlock.plainText(turn.answer)

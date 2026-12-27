@@ -29,11 +29,39 @@ struct AnswerBlockTests {
             .list([
                 ListItem(indent: 0, marker: "•", text: "**one**\nmore"),
                 ListItem(indent: 4, marker: "•", text: "two"),
+            ]),
+            .list([
                 ListItem(indent: 0, marker: "10)", text: "ten"),
             ]),
             .text("Done. - not an item"),
         ])
         #expect(AnswerBlock.parse("**bold** text\n-5 degrees") == [.text("**bold** text\n-5 degrees")])
+    }
+
+    /// Code in a step is indented like the step, also when it is copied.
+    @Test func removesTheIndentOfAStepFromItsCode() {
+        #expect(AnswerBlock.parse("1. a\n   ```sh\n   ls\n     x\n   ```\n   then") == [
+            .list([ListItem(indent: 0, marker: "1.", text: "a")]), .code(language: "sh", "ls\n  x"), .text("then"),
+        ])
+    }
+
+    @Test func findsTables() {
+        let table = AnswerBlock.table([["Name", "Size"], ["a | b", ""], ["-", "-"]])
+        #expect(AnswerBlock.parse("Hi\n| Name | Size |\n|:--|--:|\n| a \\| b | |\n| - | - |\n\nBye") == [.text("Hi"), table, .text("Bye")])
+        #expect(AnswerBlock.plainText("| a | **b** |\n|---|---|\n| 1 | 2 |") == "a, b\n1, 2")
+        #expect(AnswerBlock.parse("|x| is never\nnegative") == [.text("|x| is never\nnegative")])
+    }
+
+    /// A table must not look like raw text while it is being written.
+    @Test(arguments: ["", "\n", "\n|", "\n|-", "\n|---|--"]) func findsTheStartOfATable(rest: String) {
+        #expect(AnswerBlock.parse("| Name | Size |" + rest) == [.table([["Name", "Size"]])])
+    }
+
+    @Test func findsQuotesAndRules() {
+        #expect(AnswerBlock.parse("Hi\n> one\n>\n> two\n\n---\n- a\n* * *\n5 > 3") == [
+            .text("Hi"), .quote("one\n\ntwo"), .rule, .list([ListItem(indent: 0, marker: "•", text: "a")]), .rule, .text("5 > 3"),
+        ])
+        #expect(AnswerBlock.plainText("> one\n\n---\n\ntwo") == "one\ntwo")
     }
 
     @Test func removesMarkdownFromPlainText() {
