@@ -16,7 +16,7 @@ struct PlayerArrayView: View {
     var body: some View {
         GeometryReader { view in
             let count = Double(max(row.values.count, 1))
-            let width = min(max(view.size.width / count, asBars ? 0 : textSize * 2), 44)
+            let width = min(max(view.size.width / count, asBars ? 0 : textSize * 1.7), 44)
             ScrollView(.horizontal) {
                 ZStack(alignment: .topLeading) {
                     if asBars, range.lowerBound < 0 {

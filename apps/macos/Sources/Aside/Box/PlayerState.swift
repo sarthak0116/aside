@@ -41,6 +41,8 @@ final class PlayerState: ObservableObject {
     }
 
     var step: PlayerStep? { steps?.steps[index] }
+    /// Bars, unless Claude or the user wants boxes.
+    var isShowingBars: Bool { showsBars ?? (step?.array?.look != "boxes") }
     private var last: Int { max((steps?.steps.count ?? 0) - 1, 0) }
 
     /// Does nothing the second time, for example when the panel is taken out of the chat.
