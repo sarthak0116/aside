@@ -13,6 +13,7 @@ final class ClaudeProcess {
     init(
         executable: URL,
         model: ClaudeModel,
+        hasAbilities: Bool,
         onOutput: @escaping (ClaudeProcess) -> Void,
         onEvent: @escaping (ClaudeProcess, ClaudeEvent) -> Void,
         onExit: @escaping (ClaudeProcess) -> Void
@@ -21,7 +22,7 @@ final class ClaudeProcess {
         signal(SIGPIPE, SIG_IGN)
 
         process.executableURL = executable
-        process.arguments = Self.arguments(model: model)
+        process.arguments = Self.arguments(model: model, hasAbilities: hasAbilities)
         process.currentDirectoryURL = try Self.workingFolder()
         var environment = ProcessInfo.processInfo.environment
         let folders = [executable.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin"]
@@ -67,10 +68,10 @@ final class ClaudeProcess {
         }
         try process.run()
         // The reply has the names of the models. It costs no tokens.
-        control(["subtype": "initialize"])
+        control(["subtype": "initialize", "sdkMcpServers": hasAbilities ? [AbilityTools.server] : []])
     }
 
-    static func arguments(model: ClaudeModel) -> [String] {
+    static func arguments(model: ClaudeModel, hasAbilities: Bool) -> [String] {
         [
             "-p",
             "--input-format", "stream-json",
@@ -78,16 +79,18 @@ final class ClaudeProcess {
             "--verbose",
             "--include-partial-messages",
             "--model", model.rawValue,
-            // Web search only: no file access and no commands.
+            // Web search only: no file access and no commands. Abilities run in Aside, which asks the user first.
             "--tools", "WebSearch",
-            "--allowedTools", "WebSearch",
+            "--allowedTools", hasAbilities ? "WebSearch,\(AbilityTools.allowed)" : "WebSearch",
             // Skip the user's settings, hooks, plugins and MCP servers.
             "--setting-sources", "",
             "--strict-mcp-config",
             "--disable-slash-commands",
             "--no-session-persistence",
-            "--system-prompt", systemPrompt,
-        ]
+            "--system-prompt", hasAbilities ? "\(systemPrompt) \(AbilityTools.prompt)" : systemPrompt,
+        ] + (hasAbilities ? [
+            "--mcp-config", #"{"mcpServers":{"\#(AbilityTools.server)":{"type":"sdk","name":"\#(AbilityTools.server)"}}}"#,
+        ] : [])
     }
 
     private static var systemPrompt: String {
@@ -158,6 +161,12 @@ final class ClaudeProcess {
 
     func quit() {
         process.terminate()
+    }
+
+    func reply(to message: ServerMessage, _ result: [String: Any]) {
+        send(["type": "control_response", "response": [
+            "subtype": "success", "request_id": message.requestID, "response": ["mcp_response": message.response(result)],
+        ]])
     }
 
     private func control(_ request: [String: Any]) {

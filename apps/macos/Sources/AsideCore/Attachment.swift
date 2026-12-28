@@ -2,11 +2,11 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Why a file was not added, in words for the user.
-struct Refusal: LocalizedError {
-    let errorDescription: String?
+/// Why a file was not added or an ability not used, in words for the user or for Claude.
+public struct Refusal: LocalizedError {
+    public let errorDescription: String?
 
-    init(_ reason: String) { errorDescription = reason }
+    public init(_ reason: String) { errorDescription = reason }
 }
 
 /// A file or image the user added, to ask about. Aside reads it once and keeps it in memory only.

@@ -17,6 +17,9 @@ final class Announcer {
             .compactMap { $0 }
             .merge(
                 with: chat.$refusal.compactMap { $0 },
+                chat.$requests.compactMap(\.first).removeDuplicates().map {
+                    ([$0.title, $0.summary].compactMap { $0 } + $0.details).joined(separator: " ")
+                },
                 chat.$attachments.map(\.count).scan((0, 0)) { ($0.1, $1) }.filter { $1 > $0 }.map { _ in "File added" }
             )
             .sink { [weak window] text in

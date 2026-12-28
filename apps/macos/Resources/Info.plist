@@ -20,6 +20,12 @@
     <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>An ability that you allowed wants to control this app. Aside asks you each time.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>So that Claude can answer questions about your events. Aside asks you before each change.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>So that Claude can answer questions about your reminders. Aside asks you before each change.</string>
     <key>NSServices</key>
     <array>
         <dict>

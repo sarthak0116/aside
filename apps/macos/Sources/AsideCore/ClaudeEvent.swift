@@ -7,6 +7,9 @@ public enum ClaudeEvent: Equatable {
     case textStarted
     case text(String)
     case searching
+    case building
+    /// `claude` waits for an answer to this.
+    case server(ServerMessage)
     case loggedOut
     case limitReached(resetsAt: Date?)
     case offline
@@ -33,6 +36,10 @@ public enum ClaudeEvent: Equatable {
                   info["status"] as? String == "rejected" else { return nil }
             let seconds = info["resetsAt"] as? Double
             self = .limitReached(resetsAt: seconds.map(Date.init(timeIntervalSince1970:)))
+        case "control_request":
+            guard let request = json["request"] as? [String: Any], request["subtype"] as? String == "mcp_message",
+                  let id = json["request_id"] as? String, let body = request["message"] as? NSDictionary else { return nil }
+            self = .server(ServerMessage(requestID: id, body: body))
         case "control_response":
             guard let response = json["response"] as? [String: Any],
                   let details = response["response"] as? [String: Any],
@@ -69,7 +76,12 @@ public enum ClaudeEvent: Equatable {
             let block = event["content_block"] as? [String: Any]
             switch block?["type"] as? String {
             case "text": self = .textStarted
-            case "tool_use", "server_tool_use": self = .searching
+            case "tool_use", "server_tool_use":
+                let tool = block?["name"] as? String ?? ""
+                if tool.hasSuffix(AbilityTools.build) { self = .building; return }
+                // Aside hears which ability it is a moment later.
+                if tool.hasSuffix(AbilityTools.use) { return nil }
+                self = .searching
             default: return nil
             }
         case "content_block_delta":

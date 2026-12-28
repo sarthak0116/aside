@@ -22,11 +22,11 @@ final class SettingsWindow: NSWindow {
     private var previousApp: NSRunningApplication?
     private var appChanges: AnyCancellable?
 
-    init(store: SettingsStore, state: SettingsState) {
+    init(store: SettingsStore, state: SettingsState, abilities: AbilityStore) {
         self.store = store
         self.state = state
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        contentViewController = NSHostingController(rootView: SettingsView(store: store, state: state))
+        contentViewController = NSHostingController(rootView: SettingsView(store: store, state: state, abilities: abilities))
         title = "Aside Settings"
         isReleasedWhenClosed = false
         collectionBehavior = .moveToActiveSpace
@@ -73,6 +73,7 @@ final class SettingsWindow: NSWindow {
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var state: SettingsState
+    @ObservedObject var abilities: AbilityStore
 
     private let standard = AsideCore.Settings()
 
@@ -163,6 +164,21 @@ struct SettingsView: View {
                 HStack {
                     Spacer()
                     Button("Open settings.json") { state.onOpenFile() }
+                }
+            }
+            // Last, because the list can get long.
+            Section("Abilities") {
+                if abilities.abilities.isEmpty {
+                    Text("Ask Claude for something it can't do yet, such as “What's on my calendar today?”. It can build an ability for that, and you decide if it may.")
+                }
+                ForEach(abilities.abilities) { ability in
+                    LabeledContent {
+                        Button("Delete") { try? abilities.remove(ability) }
+                            .accessibilityLabel("Delete \(ability.name)")
+                    } label: {
+                        Text(ability.name)
+                        Text(([ability.summary] + ability.limits).joined(separator: "\n"))
+                    }
                 }
             }
         }

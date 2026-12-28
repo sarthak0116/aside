@@ -16,6 +16,7 @@ final class BoxState: ObservableObject {
     let reader = ReadingPosition()
     let copier = Copier()
     let tips = Tips()
+    let shownCode = ShownCode()
     /// How high the chat can get before it scrolls.
     var maxConversationHeight: CGFloat {
         height == 0 ? BoxView.maxConversationHeight : max(height - composerHeight - BoxView.headerHeight, BoxView.minConversationHeight)
@@ -186,6 +187,9 @@ struct BoxView: View {
                         onEdit: state.onEdit,
                         answer: typewriter.visibleAnswer(of: turn),
                         status: status(of: turn),
+                        request: turn.id == chat.turns.last?.id ? chat.requests.first : nil,
+                        shownCode: state.shownCode,
+                        onAnswer: { chat.answer($0, allow: $1) },
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         // Leaves room for the margins and for a list that is indented.
@@ -254,7 +258,12 @@ struct BoxView: View {
     private func status(of turn: Turn) -> Status? {
         if turn.wasStopped { return .stopped }
         guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
-        if chat.isSearching { return .searching }
+        switch chat.activity {
+        case .searching: return .searching
+        case .building: return .building
+        case .using(let name): return .using(name)
+        case nil: break
+        }
         // An answer can start with a formula, which is not shown before all of it is there.
         return turn.answer.isEmpty || typewriter.shownCount == 0 ? .thinking : nil
     }

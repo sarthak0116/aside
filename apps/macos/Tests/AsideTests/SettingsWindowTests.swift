@@ -18,7 +18,7 @@ struct SettingsWindowTests {
 
     /// The sliders, switches and pop-up buttons, as macOS shows them. The view is in no window, so nothing appears.
     private func controls(_ store: SettingsStore) async throws -> [NSControl] {
-        let view = NSHostingView(rootView: SettingsView(store: store, state: state))
+        let view = NSHostingView(rootView: SettingsView(store: store, state: state, abilities: AbilityStore(file: file)))
         view.frame.size = view.fittingSize
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(100))
@@ -30,7 +30,7 @@ struct SettingsWindowTests {
     @Test func savesChangesAtOnce() throws {
         try write("{}")
         let store = SettingsStore(file: file)
-        let view = SettingsView(store: store, state: state)
+        let view = SettingsView(store: store, state: state, abilities: AbilityStore(file: file))
         view.binding(\.saveChats).wrappedValue = false
         view.binding(\.model).wrappedValue = .opus
         view.glassTint.wrappedValue = 0.5512
@@ -62,7 +62,7 @@ struct SettingsWindowTests {
 
     @Test func startAtLoginShowsWhatMacOSSays() {
         let store = SettingsStore(file: file)
-        let window = SettingsWindow(store: store, state: state)
+        let window = SettingsWindow(store: store, state: state, abilities: AbilityStore(file: file))
         var isOn = true
         state.readStartsAtLogin = { isOn }
         window.refresh()
@@ -70,7 +70,7 @@ struct SettingsWindowTests {
         // macOS can refuse the change, or wait for the user to allow it.
         var toggles = 0
         state.onToggleStartAtLogin = { toggles += 1 }
-        SettingsView(store: store, state: state).startsAtLogin.wrappedValue = false
+        SettingsView(store: store, state: state, abilities: AbilityStore(file: file)).startsAtLogin.wrappedValue = false
         #expect(toggles == 1)
         #expect(state.startsAtLogin)
         isOn = false
