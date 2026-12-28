@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func apply(_ settings: AsideCore.Settings) {
         if chat.model != settings.model { chat.model = settings.model }
+        chat.instructions = settings.instructions
         recentChats.isOn = settings.saveChats
         box.apply(settings)
     }

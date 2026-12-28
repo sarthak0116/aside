@@ -190,7 +190,7 @@ struct BoxView: View {
                         request: turn.id == chat.turns.last?.id ? chat.requests.first : nil,
                         shownCode: state.shownCode,
                         onAnswer: { chat.answer($0, allow: $1) },
-                        onAsk: chat.isAnswering ? nil : chat.send,
+                        onAsk: chat.isAnswering ? nil : { chat.send($0, isFromButton: true) },
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         // Leaves room for the margins and for a list that is indented.
@@ -261,6 +261,7 @@ struct BoxView: View {
         guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
         switch chat.activity {
         case .searching: return .searching
+        case .reading: return .reading
         case .building: return .building
         case .using(let name): return .using(name)
         case nil: break

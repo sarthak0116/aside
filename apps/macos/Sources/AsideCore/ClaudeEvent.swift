@@ -7,9 +7,13 @@ public enum ClaudeEvent: Equatable {
     case textStarted
     case text(String)
     case searching
+    /// Opening a page the user gave a link to.
+    case reading
     case building
     /// `claude` waits for an answer to this.
     case server(ServerMessage)
+    /// `claude` asks if it may use a tool with this input.
+    case permission(PermissionQuestion)
     case loggedOut
     case limitReached(resetsAt: Date?)
     case offline
@@ -37,9 +41,17 @@ public enum ClaudeEvent: Equatable {
             let seconds = info["resetsAt"] as? Double
             self = .limitReached(resetsAt: seconds.map(Date.init(timeIntervalSince1970:)))
         case "control_request":
-            guard let request = json["request"] as? [String: Any], request["subtype"] as? String == "mcp_message",
-                  let id = json["request_id"] as? String, let body = request["message"] as? NSDictionary else { return nil }
-            self = .server(ServerMessage(requestID: id, body: body))
+            guard let request = json["request"] as? [String: Any], let id = json["request_id"] as? String else { return nil }
+            switch request["subtype"] as? String {
+            case "mcp_message":
+                guard let body = request["message"] as? NSDictionary else { return nil }
+                self = .server(ServerMessage(requestID: id, body: body))
+            case "can_use_tool":
+                self = .permission(PermissionQuestion(
+                    requestID: id, tool: request["tool_name"] as? String ?? "", input: request["input"] as? NSDictionary ?? [:]
+                ))
+            default: return nil
+            }
         case "control_response":
             guard let response = json["response"] as? [String: Any],
                   let details = response["response"] as? [String: Any],
@@ -81,7 +93,7 @@ public enum ClaudeEvent: Equatable {
                 if tool.hasSuffix(AbilityTools.build) { self = .building; return }
                 // Aside hears which ability it is a moment later.
                 if tool.hasSuffix(AbilityTools.use) { return nil }
-                self = .searching
+                self = tool == "WebFetch" ? .reading : .searching
             default: return nil
             }
         case "content_block_delta":
@@ -93,4 +105,10 @@ public enum ClaudeEvent: Equatable {
             return nil
         }
     }
+}
+
+public struct PermissionQuestion: Equatable {
+    let requestID: String
+    let tool: String
+    let input: NSDictionary
 }

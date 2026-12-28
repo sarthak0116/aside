@@ -31,7 +31,7 @@ public struct Turn: Identifiable, Equatable {
 
 /// What Claude is doing instead of writing.
 public enum Activity: Equatable {
-    case searching, building
+    case searching, reading, building
     /// The name of an ability.
     case using(String)
 }
@@ -51,6 +51,8 @@ public final class Chat: ObservableObject {
     @Published public private(set) var requests: [Request] = [] {
         didSet { restartWait() }
     }
+    /// The links the user wrote or selected since Aside started.
+    private var userLinks: Set<String> = []
     private var decisions: [UUID: (Bool) -> Void] = [:]
     /// The tools Claude is using now.
     private var toolCalls: [UUID: Task<Void, Never>] = [:]
@@ -58,6 +60,13 @@ public final class Chat: ObservableObject {
     @Published public private(set) var lastChat: [Turn] = []
     @Published public var model: ClaudeModel {
         didSet { process?.setModel(model) }
+    }
+    /// What the user wants Claude to know in every chat. It counts from the next chat on.
+    public var instructions = "" {
+        didSet {
+            // The next question starts a new process. Starting it here would do so for every typed letter.
+            if instructions != oldValue, turns.isEmpty { quit() }
+        }
     }
     /// Empty until `claude` has started for the first time.
     @Published private var modelNames: [ClaudeModel: String] = [:]
@@ -159,9 +168,11 @@ public final class Chat: ObservableObject {
 
     public func dismissRefusal() { refusal = nil }
 
-    public func send(_ text: String) {
+    /// Claude wrote the question of a button, so a link in it is not from the user.
+    public func send(_ text: String, isFromButton: Bool = false) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering else { return }
+        if !isFromButton { rememberLinks(in: question) }
         let (quote, attachments) = (quote, attachments)
         self.quote = nil
         self.attachments = []
@@ -171,6 +182,7 @@ public final class Chat: ObservableObject {
     }
 
     private func ask(_ question: String, about quote: Quote?, _ attachments: [Attachment]) {
+        rememberLinks(in: quote?.text ?? "")
         // A process started while logged out does not notice a later login.
         if turns.last?.problem == .loggedOut { quit() }
         if process == nil { start() }
@@ -200,6 +212,7 @@ public final class Chat: ObservableObject {
     public func replaceLastQuestion(with text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isAnswering, let last = turns.last else { return }
+        rememberLinks(in: question)
         let added = attachments.prefix(max(0, Attachment.countLimit - last.attachments.count))
         attachments.removeFirst(added.count)
         let newQuote = quote ?? last.quote
@@ -313,6 +326,7 @@ public final class Chat: ObservableObject {
             executable: executable,
             model: model,
             hasAbilities: abilities != nil,
+            instructions: instructions,
             onOutput: { [weak self] in
                 guard let self, $0 === process else { return }
                 restartWait()
@@ -351,13 +365,19 @@ public final class Chat: ObservableObject {
             return
         }
         if case .server(let message) = event { return serve(message, for: sender) }
+        if case .permission(let question) = event {
+            let isAllowed = question.tool == "WebFetch" && isFromUser(question.input["url"] as? String ?? "")
+            return sender.reply(to: question, refusal: isAllowed ? nil : """
+                Aside opens only pages whose exact link the user wrote or selected. Use a web search, or ask the user to paste the link.
+                """)
+        }
         if case .finished = event { unfinished -= 1 }
         // While an earlier, stopped question is still finishing, its events are not for the current turn.
         let isForCurrentTurn = if case .finished = event { unfinished == 0 } else { unfinished == 1 }
         guard isAnswering, isForCurrentTurn, let index = turns.indices.last else { return }
 
         switch event {
-        case .modelNames, .server:
+        case .modelNames, .server, .permission:
             break
         case .textStarted:
             if !turns[index].answer.isEmpty { turns[index].answer += "\n\n" }
@@ -367,6 +387,8 @@ public final class Chat: ObservableObject {
             activity = nil
         case .searching:
             activity = .searching
+        case .reading:
+            activity = .reading
         case .building:
             activity = .building
         case .loggedOut:
@@ -383,6 +405,22 @@ public final class Chat: ObservableObject {
             endTools()
         }
         bringBackReplaced()
+    }
+
+    /// True if the user wrote or selected this link. A page could otherwise make Claude open another one and put what it
+    /// knows about the user into the address.
+    func isFromUser(_ link: String) -> Bool { userLinks.contains(Self.key(of: link)) }
+
+    private func rememberLinks(in text: String) {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return }
+        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            if let url = match.url, ["http", "https"].contains(url.scheme) { userLinks.insert(Self.key(of: url.absoluteString)) }
+        }
+    }
+
+    /// People leave these parts out, and Claude adds them.
+    private static func key(of link: String) -> String {
+        link.replacing(#/^https?://(www\.)?/#.ignoresCase(), with: "").replacing(#//$/#, with: "")
     }
 
     // MARK: Abilities

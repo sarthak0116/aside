@@ -9,6 +9,9 @@ public struct Settings: Equatable {
     public var height = 0.0
     /// Leaves the box out of screenshots, recordings and shared screens.
     public var hideInScreenshots = false
+    /// What Claude should know in every chat, such as the user's city.
+    public var instructions = ""
+    public static let instructionsLimit = 2000
     public var model = ClaudeModel.sonnet
     /// Keeps the last chats on this Mac.
     public var saveChats = true
@@ -28,7 +31,7 @@ public struct Settings: Equatable {
         func decimal(_ number: Double) -> NSDecimalNumber { NSDecimalNumber(string: "\(number)") }
         return [
             "glassTint": decimal(glassTint), "height": decimal(height), "hideInScreenshots": hideInScreenshots,
-            "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
+            "instructions": instructions, "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
             "textSize": decimal(textSize), "typingAnimation": typingAnimation, "width": decimal(width),
         ]
     }
@@ -59,6 +62,9 @@ public struct Settings: Equatable {
             number($0, in: 0...0) ?? number($0, in: heights)
         }
         read("hideInScreenshots", into: \.hideInScreenshots, expected: "true or false", convert: bool)
+        read("instructions", into: \.instructions, expected: "text with up to \(instructionsLimit) characters") {
+            ($0 as? String).flatMap { $0.count <= instructionsLimit ? $0 : nil }
+        }
         read("model", into: \.model, expected: ClaudeModel.allCases.map(\.rawValue).formatted(.list(type: .or))) {
             ($0 as? String).flatMap { ClaudeModel(rawValue: $0.lowercased()) }
         }
