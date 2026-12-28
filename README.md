@@ -39,6 +39,7 @@ open /Applications/Aside.app
 | Cmd+. | Stop the answer |
 | Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd+F | Search your chats |
 | Cmd+Return | Allow what Claude asks for |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
@@ -56,7 +57,7 @@ When an answer is a list of steps, press the numbered list button to see one ste
 
 ## Recent chats
 
-Aside keeps your last 20 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one from Recent Chats in the menu bar menu, or choose Clear Recent Chats there to delete them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
+Aside keeps your last 200 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one of the newest from Recent Chats in the menu bar menu, or press Cmd+F to search all of them and to delete single ones. Clear Recent Chats in the menu deletes them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
 
 ## Ask about selected text
 

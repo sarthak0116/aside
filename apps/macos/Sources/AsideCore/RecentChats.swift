@@ -13,20 +13,45 @@ public final class RecentChats {
         public let date: Date
     }
 
-    static let countLimit = 20
+    /// A chat with everything in it that can be searched.
+    public struct Contents: Identifiable, Equatable {
+        public let entry: Entry
+        public let text: String
+        public var id: UUID { entry.id }
+
+        /// True if every word is somewhere in the chat, in any order.
+        public func matches(_ search: String) -> Bool {
+            search.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedStandardContains($0) }
+        }
+
+        /// The place in the chat where the first word is, or nil without a word.
+        public func excerpt(for search: String) -> String? {
+            guard let word = search.split(whereSeparator: \.isWhitespace).first,
+                  let match = text.localizedStandardRange(of: word) else { return nil }
+            var start = text.index(match.lowerBound, offsetBy: -30, limitedBy: text.startIndex) ?? text.startIndex
+            // Do not begin in the middle of a word.
+            if start > text.startIndex { start = text[start..<match.lowerBound].drop { !$0.isWhitespace }.startIndex }
+            let end = text.index(match.upperBound, offsetBy: 100, limitedBy: text.endIndex) ?? text.endIndex
+            let line = text[start..<end].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return (start > text.startIndex ? "…" : "") + line + (end < text.endIndex ? "…" : "")
+        }
+    }
+
     private static let version = 1
 
     /// When false, nothing new is saved. Chats that are already saved stay.
     public var isOn = true
     private let folder: URL
+    private let countLimit: Int
     /// Runs one task at a time, so a newer save always lands last and reading sees every save before it.
     private let queue = DispatchQueue(label: "RecentChats")
     private var subscription: AnyCancellable?
 
     public static var defaultFolder: URL { .applicationSupportDirectory.appending(path: "Aside/Chats") }
 
-    public init(folder: URL = defaultFolder) {
+    public init(folder: URL = defaultFolder, countLimit: Int = 200) {
         self.folder = folder
+        self.countLimit = countLimit
     }
 
     /// Saves the chat each time it changes, but not while an answer is arriving.
@@ -53,7 +78,7 @@ public final class RecentChats {
             let file = file(of: first.chatID)
             try? (start + Data("\n".utf8) + rest).write(to: file, options: .atomic)
             try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-            for old in entries().dropFirst(Self.countLimit) { try? manager.removeItem(at: self.file(of: old.id)) }
+            for old in entries().dropFirst(countLimit) { try? manager.removeItem(at: self.file(of: old.id)) }
         }
     }
 
@@ -62,12 +87,32 @@ public final class RecentChats {
 
     /// The contents of a saved chat, or nil if its file cannot be read.
     public func turns(of id: UUID) -> [Turn]? {
-        queue.sync {
-            guard let data = try? Data(contentsOf: file(of: id)), let end = data.firstIndex(of: UInt8(ascii: "\n")),
-                  header(in: data) != nil,
-                  let saved = try? JSONDecoder().decode([SavedTurn].self, from: data[(end + 1)...]) else { return nil }
-            return saved.map { $0.turn(in: id) }
+        queue.sync { read(id) }
+    }
+
+    private func read(_ id: UUID) -> [Turn]? {
+        guard let data = try? Data(contentsOf: file(of: id)), let end = data.firstIndex(of: UInt8(ascii: "\n")),
+              header(in: data) != nil,
+              let saved = try? JSONDecoder().decode([SavedTurn].self, from: data[(end + 1)...]) else { return nil }
+        return saved.map { $0.turn(in: id) }
+    }
+
+    /// Reads all saved chats in the background, newest first.
+    public func readAll(_ completion: @escaping ([Contents]) -> Void) {
+        queue.async { [self] in
+            let chats = entries().compactMap { entry in
+                read(entry.id).map { turns in
+                    Contents(entry: entry, text: turns.map {
+                        [$0.question, AnswerBlock.plainText($0.answer)].joined(separator: "\n")
+                    }.joined(separator: "\n"))
+                }
+            }
+            DispatchQueue.main.async { completion(chats) }
         }
+    }
+
+    public func delete(_ id: UUID) {
+        queue.sync { try? FileManager.default.removeItem(at: file(of: id)) }
     }
 
     /// Deletes all saved chats, also those that cannot be read.

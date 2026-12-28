@@ -30,7 +30,7 @@ Changes apply as soon as you save, and the settings window shows them. Changes m
 | `hideInScreenshots` | `true` leaves the box out of screenshots, recordings and shared screens. After you change it to `false`, quit Aside and open it again. Apple does not guarantee that hiding works, and on some macOS versions other apps can still capture the box. The menu bar menu, with the names of recent chats, and the settings window are always visible | `false` |
 | `instructions` | What Claude should know in every new chat, up to 2000 characters, such as `"I live in Delhi. Keep answers short."` It goes to Claude with your questions | empty |
 | `model` | `sonnet`, `opus` or `haiku` | `sonnet` |
-| `saveChats` | `true` keeps the last 20 chats on this Mac, `false` saves nothing new. Chats that are already saved stay until you choose Recent Chats > Clear Recent Chats | `true` |
+| `saveChats` | `true` keeps the last 200 chats on this Mac, `false` saves nothing new. Chats that are already saved stay until you delete them in Search Chats or with Recent Chats > Clear Recent Chats | `true` |
 | `shortcut` | `cmd`, `option` or `control`, with `shift` if you like, and one key: a letter, a number, `f1` to `f12`, `space`, `return`, `tab` or `delete` | `option+shift+space` |
 | `textSize` | `11` to `20`. In the box, press Cmd and `+`, `-` or `0` | `13` |
 | `typingAnimation` | `true` types answers out, `false` shows text as it arrives | `true` |

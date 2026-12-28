@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// The shortcut macOS accepted, which can differ from the settings.
     private var shortcut: Shortcut?
     private let settingsState = SettingsState()
+    private lazy var chatsWindow = ChatsWindow(
+        recentChats: recentChats, currentID: { [chat] in chat.turns.first?.chatID }, onOpen: { [weak self] in self?.openChat($0) }
+    )
     private lazy var settingsWindow = SettingsWindow(store: store, state: settingsState, abilities: abilities)
     private var subscriptions: Set<AnyCancellable> = []
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -113,7 +116,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func bringBackLastChat() { box.bringBackLastChat() }
 
     @objc private func openRecentChat(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? UUID else { return }
+        if let id = item.representedObject as? UUID { openChat(id) }
+    }
+
+    @objc private func searchChats() {
+        // Cmd+F also works while a dialog is open.
+        guard NSApp.modalWindow == nil else { return }
+        chatsWindow.open()
+        if box.panel.box.intersects(chatsWindow.frame) { box.hide() }
+    }
+
+    private func openChat(_ id: UUID) {
         if let turns = recentChats.turns(of: id) {
             box.open(turns)
         } else {
@@ -216,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func makeRecentChatsMenu() -> NSMenu {
         let menu = NSMenu()
-        for entry in recentChats.list() where entry.id != chat.turns.first?.chatID {
+        for entry in recentChats.list().filter({ $0.id != chat.turns.first?.chatID }).prefix(20) {
             let item = menu.addItem(withTitle: entry.title, action: #selector(openRecentChat), keyEquivalent: "")
             item.target = self
             item.representedObject = entry.id
@@ -228,6 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // The chat in the box is not listed. Without an action, the item is grey.
         if menu.numberOfItems == 0 { menu.addItem(withTitle: "No Other Chats", action: nil, keyEquivalent: "") }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Search Chats…", action: #selector(searchChats), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Clear Recent Chats…", action: #selector(clearRecentChats), keyEquivalent: "").target = self
         return menu
     }
@@ -241,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
         menu.addItem(withTitle: "Allow", action: #selector(allowRequest), keyEquivalent: "\r").target = self
         menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: "Search Chats…", action: #selector(searchChats), keyEquivalent: "f").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         // Cmd+= is the same key as Cmd++ without Shift.

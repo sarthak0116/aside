@@ -15,39 +15,20 @@ final class SettingsState: ObservableObject {
 }
 
 /// The one settings window. It is hidden when closed and used again.
-final class SettingsWindow: NSWindow {
+final class SettingsWindow: NormalWindow {
     private let store: SettingsStore
     private let state: SettingsState
-    /// The app to go back to when the window closes.
-    private var previousApp: NSRunningApplication?
-    private var appChanges: AnyCancellable?
 
     init(store: SettingsStore, state: SettingsState, abilities: AbilityStore) {
         self.store = store
         self.state = state
-        super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        contentViewController = NSHostingController(rootView: SettingsView(store: store, state: state, abilities: abilities))
-        title = "Aside Settings"
-        isReleasedWhenClosed = false
-        collectionBehavior = .moveToActiveSpace
+        super.init(title: "Aside Settings", content: SettingsView(store: store, state: state, abilities: abilities))
     }
 
-    func open() {
-        if !isVisible {
-            // Forget an earlier failure to save, so the user can try again.
-            store.load()
-            layoutIfNeeded()
-            center()
-            // The user can visit other apps while the window is open, for example to edit the file.
-            appChanges = NSWorkspace.shared.notificationCenter
-                .publisher(for: NSWorkspace.didActivateApplicationNotification)
-                .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
-                .prepend([NSWorkspace.shared.frontmostApplication].compactMap { $0 })
-                .filter { $0 != .current }
-                .sink { [weak self] in self?.previousApp = $0 }
-        }
-        NSApp.activate()
-        makeKeyAndOrderFront(nil)
+    override func open() {
+        // Forget an earlier failure to save, so the user can try again.
+        if !isVisible { store.load() }
+        super.open()
     }
 
     /// Reads what can change outside Aside, such as in System Settings.
@@ -56,17 +37,6 @@ final class SettingsWindow: NSWindow {
     override func becomeKey() {
         super.becomeKey()
         refresh()
-    }
-
-    override func close() {
-        super.close()
-        appChanges = nil
-        // Without a menu bar of its own, Aside would stay active with nothing to type in.
-        if NSApp.isActive, let previousApp {
-            NSApp.yieldActivation(to: previousApp)
-            previousApp.activate(from: .current)
-        }
-        previousApp = nil
     }
 }
 
@@ -132,7 +102,7 @@ struct SettingsView: View {
                     Toggle(isOn: binding(\.saveChats)) {
                         Text("Save recent chats")
                         if !store.settings.saveChats {
-                            Text("Saved chats stay on this Mac until you choose Recent Chats > Clear Recent Chats from the menu bar icon.")
+                            Text("Saved chats stay on this Mac until you delete them in Recent Chats from the menu bar icon.")
                         }
                     }
                     Toggle(isOn: binding(\.hideInScreenshots)) {
