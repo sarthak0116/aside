@@ -25,7 +25,6 @@ final class BoxState: ObservableObject {
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onAdd: () -> Void = {}
-    var onDictate: () -> Void = {}
     @Published var edit: QuestionEdit?
     var unusedEdit: UnusedEdit?
     var onEdit: () -> Void = {}
@@ -78,6 +77,7 @@ struct BoxView: View {
     @ObservedObject var typewriter: Typewriter
     @ObservedObject var reader: ReadingPosition
     @ObservedObject var menu: ModelMenu
+    @ObservedObject var voice: Voice
     let onNewChat: () -> Void
     let onStop: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
@@ -275,44 +275,54 @@ struct BoxView: View {
         // The buttons stay beside the last line of a long question.
         let row = max(26, state.textSize + 10)
         return HStack(alignment: .bottom, spacing: 8) {
-            // Reading can take a while, for example if a file is still in iCloud.
-            IconButton(
-                symbol: chat.loading == nil ? "plus" : "hourglass", label: chat.loading == nil ? "Add Files or a Screenshot" : "Adding Files…",
-                size: 13, lightsUp: false, action: state.onAdd
-            )
-                .frame(height: row)
-            TextField(
-                "Question",
-                text: $state.draft,
-                prompt: Text(state.edit.map { _ in "Your question…" } ?? Self.hint(for: chat.attachments) ?? state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
-                    .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
-                axis: .vertical
-            )
-                .textFieldStyle(.plain)
-                .font(.system(size: state.textSize + 1))
-                // The default is paler than the prompt in light mode.
-                .foregroundStyle(Color(nsColor: .textColor))
-                .lineLimit(1...5)
-                .focused($isInputFocused)
-                .modifier(PromptFade(animatableData: state.flight.progress, isEmpty: state.draft.isEmpty))
-                .followsFlight(state.flight)
-                .onGeometryChange(for: CGPoint.self, of: { input in
-                    let origin = input.frame(in: .named(Self.space)).origin
-                    return CGPoint(x: origin.x, y: origin.y - (input.bounds(of: .named(Self.space))?.height ?? 0))
-                }) { state.inputOrigin = $0 }
-                // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
-                .padding(.vertical, 2)
-                .frame(minHeight: row)
-            if chat.turns.isEmpty, !chat.lastChat.isEmpty {
-                IconButton(symbol: "arrow.uturn.backward", label: "Bring Back Last Chat", keys: "⇧⌘T", lightsUp: false) {
-                    chat.bringBackLastChat()
-                    state.openCount += 1
+            HStack(alignment: .bottom, spacing: 8) {
+                // Reading can take a while, for example if a file is still in iCloud.
+                IconButton(
+                    symbol: chat.loading == nil ? "plus" : "hourglass", label: chat.loading == nil ? "Add Files or a Screenshot" : "Adding Files…",
+                    size: 13, lightsUp: false, action: state.onAdd
+                )
+                    .frame(height: row)
+                TextField(
+                    "Question",
+                    text: $state.draft,
+                    prompt: Text(state.edit.map { _ in "Your question…" } ?? Self.hint(for: chat.attachments) ?? state.hint ?? (chat.turns.isEmpty ? "Ask Claude…" : "Ask a follow-up…"))
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor)),
+                    axis: .vertical
+                )
+                    .textFieldStyle(.plain)
+                    .font(.system(size: state.textSize + 1))
+                    // The default is paler than the prompt in light mode.
+                    .foregroundStyle(Color(nsColor: .textColor))
+                    .lineLimit(1...5)
+                    .focused($isInputFocused)
+                    .modifier(PromptFade(animatableData: state.flight.progress, isEmpty: state.draft.isEmpty))
+                    .followsFlight(state.flight)
+                    .onGeometryChange(for: CGPoint.self, of: { input in
+                        let origin = input.frame(in: .named(Self.space)).origin
+                        return CGPoint(x: origin.x, y: origin.y - (input.bounds(of: .named(Self.space))?.height ?? 0))
+                    }) { state.inputOrigin = $0 }
+                    // Keeps a second line away from the rounded corners. One line stays no taller than the buttons.
+                    .padding(.vertical, 2)
+                    .frame(minHeight: row)
+                if chat.turns.isEmpty, !chat.lastChat.isEmpty {
+                    IconButton(symbol: "arrow.uturn.backward", label: "Bring Back Last Chat", keys: "⇧⌘T", lightsUp: false) {
+                        chat.bringBackLastChat()
+                        state.openCount += 1
+                    }
+                    .frame(height: row)
                 }
-                .frame(height: row)
+                IconButton(symbol: "mic", label: "Speak", keys: "Hold Space", lightsUp: false, action: voice.start)
+                    .frame(height: row)
+                modelButton.frame(height: row)
             }
-            IconButton(symbol: "mic", label: "Dictate", lightsUp: false, action: state.onDictate)
-                .frame(height: row)
-            modelButton.frame(height: row)
+            // Stays in place, so the input keeps its text, its height and the keyboard.
+            .opacity(voice.isOn ? 0 : 1)
+            .allowsHitTesting(!voice.isOn)
+            .accessibilityHidden(voice.isOn)
+            .overlay(alignment: .bottom) {
+                if voice.isOn { VoiceView(voice: voice, textSize: state.textSize).frame(height: row).transition(.appearing) }
+            }
+            .animation(Motion.fading, value: voice.isOn)
             sendButton.frame(height: row)
         }
         .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
@@ -352,25 +362,25 @@ struct BoxView: View {
 
     private var sendButton: some View {
         let isEmpty = state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let isActive = chat.isAnswering || !isEmpty
+        let isActive = voice.isOn || chat.isAnswering || !isEmpty
         return Button {
-            if chat.isAnswering { onStop() } else { state.submit(to: chat) }
+            if voice.isOn { voice.finish() } else if chat.isAnswering { onStop() } else { state.submit(to: chat) }
         } label: {
-            Image(systemName: chat.isAnswering ? "stop.fill" : "arrow.up")
-                .font(.system(size: chat.isAnswering ? 9 : 12, weight: .semibold))
+            Image(systemName: voice.isOn ? "checkmark" : chat.isAnswering ? "stop.fill" : "arrow.up")
+                .font(.system(size: chat.isAnswering && !voice.isOn ? 9 : 12, weight: .semibold))
                 .foregroundStyle(Color(nsColor: isActive ? .windowBackgroundColor : .secondaryLabelColor))
                 .frame(width: 26, height: 26)
                 .background(Color(nsColor: .labelColor).opacity(isActive ? 1 : 0.08), in: .circle)
                 .contentTransition(.symbolEffect(.replace, options: .speed(2)))
-                .animation(Motion.fading, value: [isActive, chat.isAnswering])
+                .animation(Motion.fading, value: [isActive, chat.isAnswering, voice.isOn])
                 // Only the look fades. The button stays in line with the rest of the row.
                 .geometryGroup()
                 .contentShape(.circle)
         }
         .buttonStyle(HoverStyle(lightsUp: false))
         .disabled(!isActive)
-        .tip(chat.isAnswering ? "Stop" : "Send", keys: chat.isAnswering ? "⌘." : "↩")
-        .accessibilityLabel(chat.isAnswering ? "Stop" : "Send")
+        .tip(voice.isOn ? "Done" : chat.isAnswering ? "Stop" : "Send", keys: chat.isAnswering && !voice.isOn ? "⌘." : "↩")
+        .accessibilityLabel(voice.isOn ? "Done" : chat.isAnswering ? "Stop" : "Send")
     }
 }
 

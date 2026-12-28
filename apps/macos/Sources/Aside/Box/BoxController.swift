@@ -7,6 +7,7 @@ import SwiftUI
 final class BoxController {
     let missedAnswer: MissedAnswer
     let menu: ModelMenu
+    private let voice: Voice
     private let chat: Chat
     private let state = BoxState()
     private let typewriter = Typewriter()
@@ -29,11 +30,12 @@ final class BoxController {
     /// The box when the user started to resize it.
     private var resizeStart: NSRect?
 
-    init(chat: Chat) {
+    init(chat: Chat, voice: Voice = Voice()) {
         self.chat = chat
+        self.voice = voice
         menu = ModelMenu(chat: chat)
         let hostingView = NSHostingView(rootView: BoxView(
-            chat: chat, state: state, typewriter: typewriter, reader: state.reader, menu: menu,
+            chat: chat, state: state, typewriter: typewriter, reader: state.reader, menu: menu, voice: voice,
             onNewChat: { [chat, state, typewriter] in
                 chat.startNewChat(shownCount: typewriter.shownCount)
                 state.openCount += 1
@@ -46,7 +48,13 @@ final class BoxController {
         announcer = Announcer(chat: chat, window: panel)
         missedAnswer = MissedAnswer(chat: chat, window: panel)
         state.onAdd = { [weak self] in self?.openAddMenu() }
-        state.onDictate = { [weak self] in self?.dictate() }
+        panel.onHold = { [voice] in voice.start() }
+        panel.onRelease = { [voice] in voice.finish() }
+        voice.onText = { [panel] in
+            panel.insert($0)
+            panel.announce($0)
+        }
+        voice.onRefuse = { [chat] in chat.refuse($0) }
         panel.dropTarget.onDrop = { [weak self] in
             self?.chat.attach($0)
             self?.show()
@@ -54,8 +62,12 @@ final class BoxController {
         state.tips.box = { [panel] in panel.box }
         menu.box = { [panel] in panel.box }
         menu.onToggle = { [state] in state.tips.isMuted = $0 }
-        panel.onEvent = { [menu] in menu.handle($0) }
-        panel.onLeave = { [menu] in menu.close() }
+        panel.onEvent = { [menu, voice] in voice.handle($0) || menu.handle($0) }
+        panel.onLeave = { [menu, voice] in
+            menu.close()
+            // The microphone must not stay on without the box.
+            voice.finish()
+        }
         panel.onUse = { [state] in state.tips.hide() }
         panel.onFocus = { [state] in state.openCount += 1 }
         panel.onPage = { [state] in state.reader.page(by: $0) }
@@ -283,12 +295,6 @@ final class BoxController {
             if let image = $0 { chat.attach([image]) }
             show()
         }
-    }
-
-    /// Dictation belongs to macOS, which asks the user to turn it on first. It types into the field with the keyboard.
-    private func dictate() {
-        panel.focusInput()
-        NSApp.sendAction(Selector(("startDictation:")), to: NSApp, from: nil)
     }
 
     @objc func chooseFiles() {

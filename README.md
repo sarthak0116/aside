@@ -36,6 +36,7 @@ open /Applications/Aside.app
 | Cmd+Shift+T | Bring back the last chat |
 | Enter | Send |
 | Shift+Enter | New line |
+| Hold Space | Speak your question |
 | Cmd+. | Stop the answer |
 | Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
@@ -77,7 +78,9 @@ Aside reads only the files you add. Claude receives their contents and cannot op
 
 ## Speak your question
 
-Press the microphone button. It starts Dictation, which is part of macOS and has its own settings in System Settings > Keyboard.
+Hold the space bar, speak, and let go. The words appear in the input, where you can change them before you send them. You can also press the microphone button, and Enter when you are done. Esc cancels.
+
+The first time, macOS asks you to let Aside use the microphone. Your speech becomes text on this Mac, in the language of macOS. The sound is not saved and not sent anywhere.
 
 ## Ask about a web page
 
