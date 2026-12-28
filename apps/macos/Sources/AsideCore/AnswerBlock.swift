@@ -22,6 +22,8 @@ public enum AnswerBlock: Equatable {
     case math(String)
     /// A whole SVG. It is not complete while it is being written, or if it was cut off.
     case drawing(svg: String, isComplete: Bool)
+    /// The JSON of a `Panel`.
+    case panel(json: String, isComplete: Bool)
 
     /// Splits Markdown on ``` fences. A fence that is still open counts as code,
     /// so code looks right while the answer is being written.
@@ -37,6 +39,8 @@ public enum AnswerBlock: Equatable {
             lines = []
             if let language, isDrawing(content, language: language) {
                 blocks.append(.drawing(svg: content, isComplete: isClosed))
+            } else if language?.lowercased() == "panel" {
+                blocks.append(.panel(json: content, isComplete: isClosed))
             } else if let language {
                 blocks.append(.code(language: language, content))
             } else {
@@ -187,6 +191,7 @@ public enum AnswerBlock: Equatable {
             case .code(_, let code): code
             case .math(let latex): latex
             case .drawing(let svg, _): Drawing.label(of: svg)
+            case .panel(let json, _): Panel(json: json)?.plainText
             }
         }.joined(separator: "\n")
     }

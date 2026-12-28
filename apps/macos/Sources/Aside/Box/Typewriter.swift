@@ -25,7 +25,7 @@ final class Typewriter: ObservableObject {
         }
         answer = turn?.answer ?? ""
         answerCount = answer.count
-        mayHaveDrawing = answer.contains("```svg") || answer.hasSuffix("```")
+        mayHaveDrawing = answer.contains("```svg") || answer.contains("```panel") || answer.hasSuffix("```")
         let (formulas, openStart) = Formula.ranges(in: answer)
         self.formulas = formulas
         limit = isAnswering ? openStart ?? answerCount : answerCount
@@ -67,16 +67,20 @@ final class Typewriter: ObservableObject {
         min(total, shown + 1 + max(0, total - shown) / 30)
     }
 
-    /// Goes to the end of a drawing at once, because its source is never on screen.
+    /// Goes to the end of a drawing or a panel at once, because its source is never on screen.
     static func skipDrawing(in answer: String, shown: Int) -> Int {
         var index = answer.index(answer.startIndex, offsetBy: shown)
         let line = answer[..<index].lastIndex(of: "\n").map(answer.index(after:)) ?? answer.startIndex
         // Show the start of a code block whole, or its first characters would show as text.
-        for fence in ["```", "```svg"] where line < index && answer[line...].hasPrefix(fence) {
+        for fence in ["```", "```svg", "```panel"] where line < index && answer[line...].hasPrefix(fence) {
             index = max(index, answer.index(line, offsetBy: fence.count))
         }
         var end = index
-        if case .drawing(_, isComplete: false) = AnswerBlock.parse(String(answer[..<index])).last {
+        let isHidden = switch AnswerBlock.parse(String(answer[..<index])).last {
+        case .drawing(_, isComplete: false), .panel(_, isComplete: false): true
+        default: false
+        }
+        if isHidden {
             // The closing fence can arrive in two parts, so look a little further back.
             let start = answer.index(index, offsetBy: -4)
             end = answer[start...].firstRange(of: "\n```")?.upperBound ?? answer.endIndex

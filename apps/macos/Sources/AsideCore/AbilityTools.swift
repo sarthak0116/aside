@@ -111,7 +111,8 @@ enum AbilityTools {
                     aside.saveReminder({id, title, due, notes, done}): adds or changes one. Needs reminders.
                     aside.deleteReminder(id). Needs reminders.
                     aside.fetch(url): the text of a page or API, over https. Needs its host in websites.
-                    aside.openApp(name), aside.openLink(url), aside.startTimer(seconds, title). These need no access.
+                    aside.openApp(name), aside.openLink(url), aside.startTimer(seconds, title): {until}, \
+                    which you need for a countdown, so return it. These need no access.
                     Aside asks the user before each change, app, link or timer, so do not ask them yourself.
                     """,
                 "inputSchema": [

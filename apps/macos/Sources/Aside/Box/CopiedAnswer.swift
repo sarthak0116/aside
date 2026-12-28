@@ -49,6 +49,7 @@ struct CopiedAnswer {
                 plainBlocks.append(code)
                 rich.append(NSAttributedString(string: code, attributes: Self.attributes(intent: .code, link: nil)))
             case .math(let latex): add(AttributedString("$$\(latex)$$"))
+            case .panel(let json, _): add(AttributedString(Panel(json: json)?.plainText ?? ""))
             case .drawing(let svg, _):
                 plainBlocks.append(Drawing.label(of: svg))
                 rich.append(NSAttributedString(string: Drawing.label(of: svg), attributes: [.font: Self.font()]))

@@ -26,7 +26,7 @@ public struct AnswerStep: Equatable {
                 points += items.map { "\($0.marker) \($0.text)" }
             case .code(_, let code): codes.append(code)
             // These stay in the chat.
-            case .drawing, .math, .table, .rule: break
+            case .drawing, .panel, .math, .table, .rule: break
             }
         }
         code = codes.isEmpty ? nil : codes.joined(separator: "\n")

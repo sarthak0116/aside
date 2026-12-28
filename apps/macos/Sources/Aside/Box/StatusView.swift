@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What Claude is doing while there is nothing to read yet.
 enum Status: Equatable {
-    case thinking, searching, building, drawing, slow, stopped
+    case thinking, searching, building, drawing, arranging, slow, stopped
     /// The name of an ability.
     case using(String)
 
@@ -14,6 +14,7 @@ enum Status: Equatable {
         case .building: "Building an ability…"
         case .using(let name): "Using \(name)…"
         case .drawing: "Drawing…"
+        case .arranging: "Making a view for this…"
         case .slow: "Taking longer than usual. You can wait or try again."
         case .stopped: "Stopped"
         }
@@ -22,7 +23,7 @@ enum Status: Equatable {
     /// The pictures of a small loop: dots that fill up, or the Earth turning.
     fileprivate var symbols: [NSImage?] {
         switch self {
-        case .thinking, .building, .using, .drawing, .slow:
+        case .thinking, .building, .using, .drawing, .arranging, .slow:
             [0.3, 0.6, 1].map { NSImage(systemSymbolName: "ellipsis", variableValue: $0, accessibilityDescription: nil) }
         case .searching:
             ["americas", "asia.australia", "central.south.asia", "europe.africa"].map {

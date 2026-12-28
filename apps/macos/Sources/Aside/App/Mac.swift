@@ -258,7 +258,7 @@ final class Mac: NSObject, MacAccess, UNUserNotificationCenterDelegate {
                 identifier: UUID().uuidString, content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             ))
-            return "Started. It ends at \(Date.now.addingTimeInterval(seconds).formatted(date: .omitted, time: .standard))."
+            return ["started": true, "until": Self.text(Date.now.addingTimeInterval(seconds))]
         }
     }
 
