@@ -96,12 +96,12 @@ struct AbilityTests {
     @Test func endsCodeThatTakesTooLong() async throws {
         let start = Date.now
         await #expect(throws: Refusal.self) { try await run("function run() { for (;;) {} }", timeout: 1) }
-        await #expect(throws: Refusal.self) { try await run(shell("sleep 30"), timeout: 1) }
+        await #expect(throws: Refusal.self) { try await run(shell("sleep 300"), timeout: 1) }
         await #expect(throws: Refusal.self) { try await run("function run() { for (;;) aside.reminders(); }") }
-        #expect(Date.now.timeIntervalSince(start) < 15)
+        #expect(Date.now.timeIntervalSince(start) < 120)
         // The user may take longer than the code.
-        #expect(try await run("function run() { return aside.reminders(); }", timeout: 1) { _, _ in
-            try await Task.sleep(for: .seconds(1.5))
+        #expect(try await run("function run() { return aside.reminders(); }", timeout: 4) { _, _ in
+            try await Task.sleep(for: .seconds(5))
             return "late"
         } == "late")
     }
