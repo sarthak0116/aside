@@ -50,6 +50,17 @@ struct PlayerStepTests {
         #expect(step?.array == nil)
     }
 
+    @Test func dropsMarksOutsideTheGrid() throws {
+        let grid = try #require(read(#"{"grid":{"cells":[[1,2],[3]],"at":[[0,1],[1,1],[99,-1],[]],"done":[[0],[5,5,5],[1,0]]}}"#)?.grid)
+        #expect(grid.at == [[0, 1]])
+        #expect(grid.done == [[1, 0]])
+    }
+
+    @Test(arguments: [(0.001, "0.001"), (2024, "2024"), (-3, "-3"), (1234567, "1234567"), (12345.678, "12345.678"), (1.0 / 3, "0.333"), (1e300, "1E300")])
+    func numbersReadAsInCode(number: Double, text: String) {
+        #expect(PlayerValue.number(number).text == text)
+    }
+
     @Test func textOfValues() {
         #expect([PlayerValue.number(3), .number(2.5), .text("a"), .text("Infinity"), .text("-Infinity")].map(\.text) == ["3", "2.5", "a", "∞", "-∞"])
     }

@@ -41,24 +41,29 @@ public enum PlayerRun {
     private static let program = realpath("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc", nil)
         .map { path in defer { free(path) }; return String(cString: path) }
 
-    /// The last rule that fits wins. The rules of macOS allow a few files that a script does not need.
-    private static let rules = """
+    /// The last rule that fits wins. The rules of macOS allow a few files that a script does not need. Without `icu`,
+    /// comparing two texts in the order of a language ends `jsc`.
+    static let rules = """
         (version 1)
         (deny default)
         (import "system.sb")
         (allow process-exec* (literal (param "JSC")))
-        (deny file-read* (subpath "/private/etc") (subpath "/usr/share"))
+        (deny file-read* (subpath "/private/etc") (subpath "/usr/share")
+            (subpath "/private/var/db/eligibilityd") (subpath "/private/var/db/DarwinDirectory"))
+        (allow file-read* (subpath "/usr/share/icu"))
         """
 
     /// Throws a `Refusal` with a sentence for the user, or a `CancellationError`.
     public static func run(_ script: String, inputs: [String: PlayerInput]) async throws -> PlayerSteps {
         guard let program else { throw Refusal("This Mac can't run the steps.") }
+        // An argument with a zero character is an exception that Swift cannot catch.
+        guard !script.contains("\0"), let values = try? JSONEncoder().encode(inputs) else { throw cannotRun }
         try Task.checkCancellation()
         let process = Process(), output = Pipe()
         process.executableURL = URL(filePath: "/bin/sh")
         process.arguments = [
             "-c", #"ulimit -t 1; exec /usr/bin/sandbox-exec -D JSC="$1" -p "$2" "$1" -e "$3" -- "$4""#, "sh",
-            program, rules, frame(script), String(decoding: try JSONEncoder().encode(inputs), as: UTF8.self),
+            program, rules, frame(script), String(decoding: values, as: UTF8.self),
         ]
         process.currentDirectoryURL = URL(filePath: "/")
         process.environment = [:]
@@ -68,14 +73,15 @@ public enum PlayerRun {
         // `waitUntilExit` can wait forever here if the process is killed at the same moment.
         let exit = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in exit.signal() }
-        try process.run()
+        do { try process.run() } catch { throw cannotRun }
 
         let id = process.processIdentifier
         let kill = { if process.isRunning { _ = Darwin.kill(id, SIGKILL) } }
         // macOS cannot limit the memory of a process, and a script can fill several GB in its second.
         let start = Date.now
-        let watch = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
-        watch.schedule(deadline: .now(), repeating: .milliseconds(50))
+        // On a queue of its own, because many runs at once use up the threads of the shared one.
+        let watch = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "player", qos: .userInitiated))
+        watch.schedule(deadline: .now(), repeating: .milliseconds(10))
         watch.setEventHandler { if memory(of: id) > memoryLimit || Date.now.timeIntervalSince(start) > timeout { kill() } }
         watch.resume()
         defer { watch.cancel() }
@@ -95,9 +101,11 @@ public enum PlayerRun {
         case .done where !result.steps.isEmpty: return PlayerSteps(steps: result.steps, isCut: false)
         case .cut where !result.steps.isEmpty: return PlayerSteps(steps: result.steps, isCut: true)
         case nil where process.terminationReason == .uncaughtSignal: throw Refusal("This took too long with these values.")
-        default: throw Refusal("This can't run with these values.")
+        default: throw cannotRun
         }
     }
+
+    private static let cannotRun = Refusal("This can't run with these values.")
 
     private enum End { case done, cut, failed }
 
@@ -108,15 +116,14 @@ public enum PlayerRun {
             let part = output.availableData
             if part.isEmpty { return (steps, nil) }
             count += part.count
-            rest += part
-            while let end = rest.firstIndex(of: UInt8(ascii: "\n")) {
-                let line = Data(rest[..<end])
-                rest = Data(rest[(end + 1)...])
-                switch line {
+            let lines = (rest + part).split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+            rest = Data(lines.last ?? Data())
+            for line in lines.dropLast() where !line.isEmpty {
+                switch Data(line) {
                 case Data("end".utf8): return (steps, .done)
                 case Data("cut".utf8): return (steps, .cut)
                 case Data("error".utf8): return (steps, .failed)
-                default: if let step = PlayerStep.read(line) { steps.append(step) }
+                default: if let step = PlayerStep.read(Data(line)) { steps.append(step) }
                 }
                 if steps.count > stepLimit { return (Array(steps.prefix(stepLimit)), .cut) }
             }
@@ -137,25 +144,36 @@ public enum PlayerRun {
         """
         (() => {
         const write = print;
-        const text = value => {
-            if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
+        const inner = (value, depth) => {
+            if (typeof value === 'number' && Math.abs(value) === Infinity) return value > 0 ? '∞' : '-∞';
             if (value === null || typeof value !== 'object') return String(value);
-            try { return JSON.stringify(value).slice(0, 40); } catch { return '…'; }
+            if (depth > 2) return '…';
+            const some = (values, each) => Array.from(values).slice(0, 20).map(each).join(', ');
+            const next = value => inner(value, depth + 1);
+            if (value instanceof Map) return `{${some(value, ([key, value]) => `${next(key)}: ${next(value)}`)}}`;
+            if (value instanceof Set) return `{${some(value, next)}}`;
+            if (Symbol.iterator in value) return `[${some(value, next)}]`;
+            return `{${some(Object.entries(value), ([key, value]) => `${key}: ${next(value)}`)}}`;
         };
+        const text = value => typeof value === 'number' && Number.isFinite(value) ? value
+            : typeof value === 'number' ? String(value) : inner(value, 0).slice(0, 40);
         const list = values => values == null ? undefined : Array.from(values, text);
-        const places = value => [value ?? []].flat().filter(Number.isInteger);
+        const places = value => (value == null ? [] : typeof value === 'object' ? Array.from(value) : [value]).filter(Number.isInteger);
         // As lists, because Swift does not keep the order of an object.
         const vars = object => Object.entries(object ?? {}).map(([name, value]) => ({name, value: text(value)}));
         const pointers = object => Object.entries(object ?? {}).filter(([, index]) => Number.isInteger(index)).map(([name, index]) => ({name, index}));
         const row = array => {
             if (array == null) return undefined;
-            const {values, compare, swap, done, dim, pivot, pointers: names} = Array.isArray(array) ? {values: array} : array;
+            const {values, compare, swap, done, dim, pivot, pointers: names} = Symbol.iterator in array ? {values: array} : array;
             return {
                 values: list(values), compare: places(compare), swap: places(swap), done: places(done), dim: places(dim),
                 pivot: places(pivot), pointers: pointers(names),
             };
         };
-        const spots = value => value == null ? [] : Array.isArray(value[0]) ? value : [value];
+        const spots = value => {
+            const all = Array.from(value ?? []);
+            return all.length && !Array.isArray(all[0]) ? [all] : all;
+        };
         const table = grid => {
             if (grid == null) return undefined;
             const {cells, at, done} = Array.isArray(grid) ? {cells: grid} : grid;
@@ -171,14 +189,16 @@ public enum PlayerRun {
                 calls: list(step.calls), stack: list(step.stack), queue: list(step.queue),
             }));
         };
-        // The lock is what protects. Hiding these only avoids accidents.
-        const script = ((print, read, readFile, load, run, writeFile, openFile, loadString, runString, readline, quit) => {
+        const console = new Proxy({}, {get: () => () => {}});
+        // The lock is what protects. Hiding these only avoids accidents. The script is in a function of its own, so that
+        // it can use the same names for something else.
+        const script = ((print, read, readFile, load, run, writeFile, openFile, loadString, runString, readline, quit) => (() => {
         \(script)
         ;return run;
-        })();
+        })())();
         try {
-            script(JSON.parse(arguments[0]), show);
-            write('end');
+            // What an async function does later would be lost.
+            write(script(JSON.parse(arguments[0]), show) instanceof Promise ? 'error' : 'end');
         } catch { write('error'); }
         })();
         """

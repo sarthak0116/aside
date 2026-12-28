@@ -28,11 +28,21 @@ public enum PlayerValue: Codable, Hashable {
 
     public var text: String {
         switch self {
-        case .number(let number): Panel.format(number)
+        case .number(let number): Self.format(number)
         // JSON has no infinity, which many algorithms start with.
         case .text("Infinity"): "∞"
         case .text("-Infinity"): "-∞"
         case .text(let text): text
+        }
+    }
+
+    /// As in code, so 2024 has no comma and 0.001 does not become 0.
+    private static func format(_ number: Double) -> String {
+        let style = FloatingPointFormatStyle<Double>.number.grouping(.never)
+        return switch abs(number) {
+        case 1e15...: number.formatted(style.notation(.scientific).precision(.significantDigits(1...4)))
+        case 1..., 0: number.formatted(style.precision(.fractionLength(0...3)))
+        default: number.formatted(style.precision(.significantDigits(1...3)))
         }
     }
 }
@@ -78,9 +88,13 @@ public struct PlayerStep: Decodable, Equatable {
 
         public init(from decoder: Decoder) throws {
             let grid = try decoder.container(keyedBy: Key.self)
-            cells = try grid.decode([[PlayerValue]].self, forKey: .cells).prefix(20).map { Array($0.prefix(20)) }
-            at = (try? grid.decode([[Int]].self, forKey: .at)) ?? []
-            done = (try? grid.decode([[Int]].self, forKey: .done)) ?? []
+            let cells = try grid.decode([[PlayerValue]].self, forKey: .cells).prefix(20).map { Array($0.prefix(20)) }
+            func places(_ key: Key) -> [[Int]] {
+                ((try? grid.decode([[Int]].self, forKey: key)) ?? []).filter {
+                    $0.count == 2 && cells.indices.contains($0[0]) && cells[$0[0]].indices.contains($0[1])
+                }
+            }
+            (self.cells, at, done) = (cells, places(.at), places(.done))
         }
     }
 
