@@ -45,6 +45,7 @@ struct DrawingView: View {
                     }
                 }
                 .padding(.leading, -6)
+                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
         }
         .task(id: svg) { await loader.load(svg) }
