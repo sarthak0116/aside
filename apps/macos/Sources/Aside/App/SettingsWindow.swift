@@ -87,6 +87,13 @@ struct SettingsView: View {
         return Binding(get: { exact.wrappedValue }, set: { exact.wrappedValue = ($0 * 100).rounded() / 100 })
     }
 
+    var instructions: Binding<String> {
+        let exact = binding(\.instructions)
+        return Binding(get: { exact.wrappedValue }, set: {
+            exact.wrappedValue = String($0.prefix(AsideCore.Settings.instructionsLimit))
+        })
+    }
+
     /// Shows what macOS says after the change, because it can refuse or ask the user first.
     var startsAtLogin: Binding<Bool> {
         Binding(get: { state.startsAtLogin }, set: { _ in
@@ -111,6 +118,16 @@ struct SettingsView: View {
                 Section {
                     Picker("Model", selection: binding(\.model)) {
                         ForEach(ClaudeModel.allCases) { Text("\($0.name), \($0.purpose)").tag($0) }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("About you")
+                        TextField("About you", text: instructions, prompt: Text("For example: I live in Delhi. Keep answers short."), axis: .vertical)
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .lineLimit(2...6)
+                        Text("Claude knows this in every new chat. It goes to Claude with your questions.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                     Toggle(isOn: binding(\.saveChats)) {
                         Text("Save recent chats")

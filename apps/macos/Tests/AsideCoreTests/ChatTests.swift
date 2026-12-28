@@ -26,6 +26,9 @@ struct ChatTests {
             *'--model haiku'*) exit 1 ;;
           esac ;;
         *hang*) text partial ;;
+        *'open page'*) echo '{"type":"control_request","request_id":"r","request":{"subtype":"can_use_tool","tool_name":"WebFetch","input":{"url":"https://example.com/a"}}}' ;;
+        *behavior*) case "$line" in *allow*) text opened ;; *) text refused ;; esac; result false completed done ;;
+        *'about me'*) case "$*" in *'lives in Delhi'*) text knows ;; *) text unknown ;; esac; result false completed done ;;
         *logout*) echo '{"type":"assistant","error":"authentication_failed"}'; result true api_error "Not logged in" ;;
         *search*) block server_tool_use; block text; text found; result false completed found ;;
         *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
@@ -90,6 +93,40 @@ struct ChatTests {
         #expect(note.contains("2026"))
         #expect(note.contains(":41"))
         #expect(note.contains("America/New_York"))
+    }
+
+    @Test func opensOnlyLinksFromTheUser() async throws {
+        let chat = try makeChat()
+        chat.send("open page")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[0].answer == "refused")
+        chat.send("open page https://example.com/a", isFromButton: true)
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[1].answer == "refused")
+        chat.send("open page example.com/a, please")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[2].answer == "opened")
+        #expect(chat.isFromUser("https://www.example.com/a/"))
+        for link in ["https://example.com/a?name=Kim", "https://example.com", "https://evil.com/example.com/a", "file:///etc/hosts", ""] {
+            #expect(!chat.isFromUser(link))
+        }
+    }
+
+    @Test func instructionsCountFromTheNextChat() async throws {
+        let chat = try makeChat()
+        chat.prepare()
+        chat.instructions = "The user lives in Delhi."
+        chat.send("about me")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[0].answer == "knows")
+        chat.instructions = ""
+        chat.send("about me")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[1].answer == "knows")
+        chat.startNewChat()
+        chat.send("about me")
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns[0].answer == "unknown")
     }
 
     @Test func searchesUntilTheFirstWordsArrive() async throws {

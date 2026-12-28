@@ -70,6 +70,14 @@ Drag files onto the box, copy them and press Cmd+V, or choose them with the + bu
 
 Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac, unless you allow an ability to.
 
+## Ask about a web page
+
+Paste its link with your question. Claude opens only pages whose link you wrote or selected.
+
+## Tell Claude about you
+
+Write what Claude should always know in Settings > About you, such as your city or how you like your answers.
+
 ## Let Claude do more
 
 Ask for something Claude cannot do yet, such as "What's on my calendar today?", "How much battery is left?" or "Set a timer for 5 minutes". Claude builds an ability for it, and Aside shows you what it can do and asks if you allow it. Abilities run locked in, can never change Aside, and ask before they change anything. See [Abilities](docs/abilities.md).

@@ -13,6 +13,7 @@ Changes apply as soon as you save, and the settings window shows them. Changes m
   "glassTint": 0.5,
   "height": 0,
   "hideInScreenshots": false,
+  "instructions": "",
   "model": "sonnet",
   "saveChats": true,
   "shortcut": "option+shift+space",
@@ -27,6 +28,7 @@ Changes apply as soon as you save, and the settings window shows them. Changes m
 | `glassTint` | `0` (clear glass) to `1` (solid). Aside uses at least `0.85` when Increase Contrast or Reduce Transparency is on in System Settings | `0.5` |
 | `height` | `120` to `2000`, or `0` to fit the chat. You can also drag the top or bottom edge of the box | `0` |
 | `hideInScreenshots` | `true` leaves the box out of screenshots, recordings and shared screens. After you change it to `false`, quit Aside and open it again. Apple does not guarantee that hiding works, and on some macOS versions other apps can still capture the box. The menu bar menu, with the names of recent chats, and the settings window are always visible | `false` |
+| `instructions` | What Claude should know in every new chat, up to 2000 characters, such as `"I live in Delhi. Keep answers short."` It goes to Claude with your questions | empty |
 | `model` | `sonnet`, `opus` or `haiku` | `sonnet` |
 | `saveChats` | `true` keeps the last 20 chats on this Mac, `false` saves nothing new. Chats that are already saved stay until you choose Recent Chats > Clear Recent Chats | `true` |
 | `shortcut` | `cmd`, `option` or `control`, with `shift` if you like, and one key: a letter, a number, `f1` to `f12`, `space`, `return`, `tab` or `delete` | `option+shift+space` |
