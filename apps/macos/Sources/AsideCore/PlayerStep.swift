@@ -64,8 +64,10 @@ public struct PlayerStep: Decodable, Equatable {
         public let values: [PlayerValue]
         public let compare, swap, done, dim, pivot: Set<Int>
         public let pointers: [Pointer]
+        /// "boxes" if the place matters more than the value.
+        public let look: String?
 
-        private enum Key: String, CodingKey { case values, compare, swap, done, dim, pivot, pointers }
+        private enum Key: String, CodingKey { case values, compare, swap, done, dim, pivot, pointers, look }
 
         public init(from decoder: Decoder) throws {
             let row = try decoder.container(keyedBy: Key.self)
@@ -76,6 +78,7 @@ public struct PlayerStep: Decodable, Equatable {
             self.values = values
             (compare, swap, done, dim, pivot) = (places(.compare), places(.swap), places(.done), places(.dim), places(.pivot))
             pointers = ((try? row.decode([Pointer].self, forKey: .pointers)) ?? []).filter { values.indices.contains($0.index) }
+            look = try? row.decode(String.self, forKey: .look)
         }
     }
 
@@ -103,27 +106,46 @@ public struct PlayerStep: Decodable, Equatable {
     /// The line of the code that runs, counted from 1.
     public let line: Int?
     public let note: String
-    public let vars: [Variable]
-    public let array: Row?
-    public let calls, stack, queue: [PlayerValue]?
-    public let grid: Grid?
+    public private(set) var vars: [Variable]
+    public private(set) var array: Row?
+    public private(set) var calls, stack, queue: [PlayerValue]?
+    public private(set) var grid: Grid?
 
     private enum Key: String, CodingKey { case line, note, vars, array, calls, stack, queue, grid }
 
     public init(from decoder: Decoder) throws {
         let step = try decoder.container(keyedBy: Key.self)
-        func list(_ key: Key) -> [PlayerValue]? {
-            (try? step.decode([PlayerValue].self, forKey: key)).map { Array($0.prefix(Self.longestList)) }
-        }
+        func list(_ key: Key) -> [PlayerValue]? { try? step.decode([PlayerValue].self, forKey: key) }
         line = try? step.decode(Int.self, forKey: .line)
         note = String(((try? step.decode(String.self, forKey: .note)) ?? "").prefix(300))
         vars = Array(((try? step.decode([Variable].self, forKey: .vars)) ?? []).prefix(12))
         array = try? step.decode(Row.self, forKey: .array)
-        (calls, stack, queue) = (list(.calls), list(.stack), list(.queue))
+        // The end of these is what the step is about.
+        calls = list(.calls).map { Array($0.suffix(Self.longestList)) }
+        stack = list(.stack).map { Array($0.suffix(Self.longestList)) }
+        queue = list(.queue).map { Array($0.prefix(Self.longestList)) }
         grid = try? step.decode(Grid.self, forKey: .grid)
     }
 
     public static func read(_ line: Data) -> PlayerStep? { try? JSONDecoder().decode(PlayerStep.self, from: line) }
+
+    /// A script leaves out what stays the same.
+    public static func filled(_ steps: [PlayerStep]) -> [PlayerStep] {
+        var last: PlayerStep?
+        return steps.map { step in
+            var step = step
+            if let last {
+                if step.vars.isEmpty { step.vars = last.vars }
+                step.array = step.array ?? last.array
+                step.calls = step.calls ?? last.calls
+                step.stack = step.stack ?? last.stack
+                step.queue = step.queue ?? last.queue
+                step.grid = step.grid ?? last.grid
+            }
+            last = step
+            return step
+        }
+    }
 
     /// For each step, which bar stands at each place, so that a swap can slide both bars.
     public static func identities(_ steps: [PlayerStep]) -> [[Int]] {
