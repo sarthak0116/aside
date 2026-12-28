@@ -95,7 +95,7 @@ struct ChatTests {
     @Test func searchesUntilTheFirstWordsArrive() async throws {
         let chat = try makeChat()
         var answers: [String] = []
-        let subscription = chat.$isSearching.removeDuplicates().dropFirst().sink { _ in
+        let subscription = chat.$activity.removeDuplicates().dropFirst().sink { _ in
             answers.append(chat.turns[0].answer)
         }
         defer { subscription.cancel() }

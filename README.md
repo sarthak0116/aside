@@ -37,6 +37,7 @@ open /Applications/Aside.app
 | Cmd+. | Stop the answer |
 | Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd+Return | Allow what Claude asks for |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
 | Page Up, Page Down | Scroll the chat |
@@ -65,6 +66,10 @@ To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Service
 
 Drag files onto the box, copy them and press Cmd+V, or choose them with the + button or Cmd+O. You can add images, PDFs and text files, up to 5 for each question. To ask about a screenshot, copy it and press Cmd+V.
 
-Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac.
+Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac, unless you allow an ability to.
+
+## Let Claude do more
+
+Ask for something Claude cannot do yet, such as "What's on my calendar today?", "How much battery is left?" or "Set a timer for 5 minutes". Claude builds an ability for it, and Aside shows you what it can do and asks if you allow it. Abilities run locked in, can never change Aside, and ask before they change anything. See [Abilities](docs/abilities.md).
 
 Aside is an unofficial project and is not affiliated with Anthropic.

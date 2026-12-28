@@ -29,6 +29,13 @@ public struct Turn: Identifiable, Equatable {
     var date = Date.now
 }
 
+/// What Claude is doing instead of writing.
+public enum Activity: Equatable {
+    case searching, building
+    /// The name of an ability.
+    case using(String)
+}
+
 /// The chat shown in the box. Use it from the main thread.
 public final class Chat: ObservableObject {
     @Published public private(set) var turns: [Turn] = [] {
@@ -39,7 +46,14 @@ public final class Chat: ObservableObject {
     }
     /// True when `claude` has been silent for a while, so it may be stuck.
     @Published public private(set) var isSlow = false
-    @Published public private(set) var isSearching = false
+    @Published public private(set) var activity: Activity?
+    /// Claude waits for the user to answer these, one after the other.
+    @Published public private(set) var requests: [Request] = [] {
+        didSet { restartWait() }
+    }
+    private var decisions: [UUID: (Bool) -> Void] = [:]
+    /// The tools Claude is using now.
+    private var toolCalls: [UUID: Task<Void, Never>] = [:]
     /// The chat that New Chat cleared. Kept only in memory, and only until the next question.
     @Published public private(set) var lastChat: [Turn] = []
     @Published public var model: ClaudeModel {
@@ -61,6 +75,9 @@ public final class Chat: ObservableObject {
     private var chatID = UUID()
     private let slowDelay: TimeInterval
     private let findClaude: () -> URL?
+    /// Without these, Claude gets no abilities.
+    private let abilities: AbilityStore?
+    private let mac: MacAccess?
     private var process: ClaudeProcess?
     /// Not private, so a test can move it to another day.
     var startedAt = Date.now
@@ -75,10 +92,14 @@ public final class Chat: ObservableObject {
     public init(
         model: ClaudeModel = .sonnet,
         slowDelay: TimeInterval = 20,
+        abilities: AbilityStore? = nil,
+        mac: MacAccess? = nil,
         findClaude: @escaping () -> URL? = { ClaudeLocator.find() }
     ) {
         self.model = model
         self.slowDelay = slowDelay
+        self.abilities = abilities
+        self.mac = mac
         self.findClaude = findClaude
     }
 
@@ -227,7 +248,7 @@ public final class Chat: ObservableObject {
         guard isAnswering else { return }
         process?.interrupt()
         isAnswering = false
-        isSearching = false
+        endTools()
     }
 
     /// Clears the chat, but keeps it for `bringBackLastChat`. An unfinished answer is stopped first.
@@ -270,14 +291,15 @@ public final class Chat: ObservableObject {
         process = nil
         unfinished = 0
         isAnswering = false
-        isSearching = false
+        endTools()
     }
 
     /// Any output shows that `claude` still works, so the wait starts again from there.
     private func restartWait() {
         wait?.cancel()
         if isSlow { isSlow = false }
-        guard isAnswering else { return }
+        // The user may take their time to answer Claude.
+        guard isAnswering, requests.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in self?.isSlow = true }
         wait = work
         DispatchQueue.main.asyncAfter(deadline: .now() + slowDelay, execute: work)
@@ -290,6 +312,7 @@ public final class Chat: ObservableObject {
         process = try? ClaudeProcess(
             executable: executable,
             model: model,
+            hasAbilities: abilities != nil,
             onOutput: { [weak self] in
                 guard let self, $0 === process else { return }
                 restartWait()
@@ -327,22 +350,25 @@ public final class Chat: ObservableObject {
             modelNames = names
             return
         }
+        if case .server(let message) = event { return serve(message, for: sender) }
         if case .finished = event { unfinished -= 1 }
         // While an earlier, stopped question is still finishing, its events are not for the current turn.
         let isForCurrentTurn = if case .finished = event { unfinished == 0 } else { unfinished == 1 }
         guard isAnswering, isForCurrentTurn, let index = turns.indices.last else { return }
 
         switch event {
-        case .modelNames:
+        case .modelNames, .server:
             break
         case .textStarted:
             if !turns[index].answer.isEmpty { turns[index].answer += "\n\n" }
         case .text(let text):
             turns[index].answer += text
             // Not at textStarted, because there is nothing to read until the first words arrive.
-            isSearching = false
+            activity = nil
         case .searching:
-            isSearching = true
+            activity = .searching
+        case .building:
+            activity = .building
         case .loggedOut:
             turns[index].problem = .loggedOut
         case .limitReached(let resetsAt):
@@ -354,9 +380,107 @@ public final class Chat: ObservableObject {
         case .finished(let error):
             if let error, turns[index].problem == nil { turns[index].problem = .other(error) }
             isAnswering = false
-            isSearching = false
+            endTools()
         }
         bringBackReplaced()
+    }
+
+    // MARK: Abilities
+
+    private func serve(_ message: ServerMessage, for sender: ClaudeProcess) {
+        switch message.method {
+        case "initialize":
+            sender.reply(to: message, [
+                "protocolVersion": message.protocolVersion, "capabilities": ["tools": [:]],
+                "serverInfo": ["name": AbilityTools.server, "version": "1"],
+            ])
+        case "tools/list":
+            sender.reply(to: message, ["tools": AbilityTools.list(abilities?.abilities ?? [])])
+        case "tools/call":
+            let id = UUID()
+            toolCalls[id] = Task { @MainActor [weak self, weak sender] in
+                var text: String, failed = false
+                do {
+                    guard let self, isAnswering else { throw Refusal("The user has stopped the answer.") }
+                    text = try await call(message.tool, message.arguments)
+                } catch {
+                    (text, failed) = (error.localizedDescription, true)
+                }
+                sender?.reply(to: message, ["content": [["type": "text", "text": text]], "isError": failed])
+                self?.toolCalls[id] = nil
+            }
+        default:
+            sender.reply(to: message, [:])
+        }
+    }
+
+    @MainActor private func call(_ tool: String, _ arguments: [String: Any]) async throws -> String {
+        guard let abilities, let mac else { throw Refusal("There are no abilities.") }
+        if tool == AbilityTools.build {
+            let new = try Ability(arguments)
+            let old = abilities.ability(named: new.name)
+            if new != old {
+                let request = Request(
+                    title: old == nil ? "Add the ability “\(new.name)”?" : "Change the ability “\(new.name)”?",
+                    summary: new.summary, details: new.limits, code: new.code
+                )
+                guard await isAllowed(request) else {
+                    throw Refusal("The user did not allow this ability. Do not build another one for this, unless they ask.")
+                }
+                try abilities.add(new)
+            }
+            return "The user allowed it and it is saved. Now use it with \(AbilityTools.use)."
+        }
+        guard tool == AbilityTools.use, let ability = abilities.ability(named: arguments["name"] as? String ?? "") else {
+            throw Refusal("There is no such ability. Build it with \(AbilityTools.build).")
+        }
+        let input = arguments["input"] as? String ?? ""
+        guard input.count <= 2000 else { throw Refusal("input can have up to 2000 characters.") }
+        try ability.check()
+        if ability.asksEachTime {
+            let request = Request(
+                title: "Use “\(ability.name)” now?", summary: ability.summary,
+                details: (input.isEmpty ? [] : ["With: \(input)"]) + ability.limits.dropLast(), code: ability.code
+            )
+            guard await isAllowed(request) else { throw Refusal("The user did not allow this.") }
+            try await mac.launch(ability.apps.map(Ability.app))
+        }
+        activity = .using(ability.name)
+        var isRefused = false
+        return try await AbilityRun.run(ability, input: input) { @MainActor [weak self] call, arguments in
+            switch try await mac.reply(to: call, arguments, for: ability) {
+            case .value(let value): return value
+            case .change(let change):
+                // One refusal is enough. The code must not ask again and again.
+                guard !isRefused, let self,
+                      await isAllowed(Request(title: change.title, details: change.details)) else {
+                    isRefused = true
+                    throw Refusal("The user did not allow this change.")
+                }
+                return try await change.apply()
+            }
+        }
+    }
+
+    /// Shows the request in the box and waits for the user. An answer that ends refuses it.
+    @MainActor private func isAllowed(_ request: Request) async -> Bool {
+        guard isAnswering, !Task.isCancelled else { return false }
+        return await withCheckedContinuation { next in
+            decisions[request.id] = { next.resume(returning: $0) }
+            requests.append(request)
+        }
+    }
+
+    public func answer(_ request: Request, allow: Bool) {
+        requests.removeAll { $0 == request }
+        decisions.removeValue(forKey: request.id)?(allow)
+    }
+
+    private func endTools() {
+        activity = nil
+        toolCalls.values.forEach { $0.cancel() }
+        toolCalls = [:]
+        requests.forEach { answer($0, allow: false) }
     }
 
     private func handleExit(of sender: ClaudeProcess) {

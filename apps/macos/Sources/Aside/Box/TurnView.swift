@@ -10,6 +10,10 @@ struct TurnView: View {
     /// The part of the answer typed out so far.
     let answer: String
     let status: Status?
+    /// What Claude waits for.
+    let request: Request?
+    let shownCode: ShownCode
+    let onAnswer: (Request, Bool) -> Void
     let isSlow: Bool
     let textSize: Double
     let formulaWidth: Double
@@ -74,6 +78,9 @@ struct TurnView: View {
             }
             if isSlow {
                 SlowView(textSize: textSize, onRetry: onRetry)
+                    .transition(.appearing)
+            } else if let request {
+                RequestView(request: request, textSize: textSize, code: shownCode, copier: copier) { onAnswer(request, $0) }
                     .transition(.appearing)
             } else if let status {
                 StatusView(status: status, textSize: textSize)
@@ -159,7 +166,7 @@ private struct TableView: View {
     }
 }
 
-private struct CodeView: View {
+struct CodeView: View {
     let language: String
     let code: String
     let textSize: Double
@@ -207,25 +214,13 @@ private struct ProblemView: View {
             Spacer(minLength: 0)
             if showsAction {
                 VStack(alignment: .trailing, spacing: 6) {
-                    button(actionTitle, action: act)
+                    CapsuleButton(title: actionTitle, textSize: textSize, action: act)
                     // The button above only opens another app. The user comes back here afterwards.
-                    if problem == .notInstalled || problem == .loggedOut { button("Try Again", action: onRetry) }
+                    if problem == .notInstalled || problem == .loggedOut { CapsuleButton(title: "Try Again", textSize: textSize, action: onRetry) }
                 }
             }
         }
         .padding(.top, 4)
-    }
-
-    private func button(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: textSize - 2, weight: .medium))
-                .padding(.horizontal, 11)
-                .frame(height: max(26, textSize + 13))
-                .background(Color(nsColor: .labelColor).opacity(0.08), in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(HoverStyle())
     }
 
     private var actionTitle: String {

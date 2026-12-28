@@ -4,16 +4,17 @@ import Combine
 import ServiceManagement
 import UniformTypeIdentifiers
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private let store = SettingsStore()
-    private lazy var chat = Chat(model: store.settings.model)
+    private let abilities = AbilityStore()
+    private lazy var chat = Chat(model: store.settings.model, abilities: abilities, mac: Mac())
     private let recentChats = RecentChats()
     private lazy var box = BoxController(chat: chat)
     private lazy var globalShortcut = GlobalShortcut { [weak self] in self?.box.toggle() }
     /// The shortcut macOS accepted, which can differ from the settings.
     private var shortcut: Shortcut?
     private let settingsState = SettingsState()
-    private lazy var settingsWindow = SettingsWindow(store: store, state: settingsState)
+    private lazy var settingsWindow = SettingsWindow(store: store, state: settingsState, abilities: abilities)
     private var subscriptions: Set<AnyCancellable> = []
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
@@ -146,6 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func stopAnswer() { box.stop() }
+    @objc private func allowRequest() { if let request = chat.requests.first { chat.answer(request, allow: true) } }
+
+    /// Without a question from Claude, Cmd+Return sends the text like Return.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(allowRequest) || !chat.requests.isEmpty && box.panel.isKeyWindow
+    }
+
     @objc private func addFiles() { box.chooseFiles() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
@@ -230,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The capital T means Cmd+Shift+T.
         menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "T").target = self
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
+        menu.addItem(withTitle: "Allow", action: #selector(allowRequest), keyEquivalent: "\r").target = self
         menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")

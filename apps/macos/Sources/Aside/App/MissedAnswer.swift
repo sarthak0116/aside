@@ -2,7 +2,7 @@ import AppKit
 import AsideCore
 import Combine
 
-/// Remembers that an answer or a problem arrived while the box was hidden, until the box opens.
+/// Remembers that an answer, a problem or a question from Claude arrived while the box was hidden, until the box opens.
 final class MissedAnswer: ObservableObject {
     @Published private(set) var isWaiting = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -13,6 +13,9 @@ final class MissedAnswer: ObservableObject {
             guard let chat, !chat.isAnswering, let turn = chat.turns.last, !turn.wasStopped,
                   window?.isVisible == false else { return }
             self?.isWaiting = true
+        }.store(in: &subscriptions)
+        chat.$requests.map(\.isEmpty).removeDuplicates().sink { [weak self, weak window] in
+            if !$0, window?.isVisible == false { self?.isWaiting = true }
         }.store(in: &subscriptions)
         // New Chat opens the box too, so this covers both.
         window.publisher(for: \.isVisible).filter { $0 }.sink { [weak self] _ in self?.isWaiting = false }
