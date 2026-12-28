@@ -179,6 +179,7 @@ struct PanelContent: View {
                 }
             }
             .disabled(onAsk == nil)
+        case .player: EmptyView()
         }
     }
 

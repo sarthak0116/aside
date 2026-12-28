@@ -1,7 +1,8 @@
 import Foundation
 
-/// A small interface that Claude describes for one answer. Aside draws it with its own controls, so nothing in it can run
-/// code, load anything or do something the user does not see.
+/// A small interface that Claude describes for one answer. Aside draws it with its own controls, so nothing in it can load
+/// anything or do something the user does not see. Only a player can run code, in a lock without files, the internet or
+/// other apps.
 public struct Panel: Decodable, Equatable {
     public enum Item: Equatable {
         case text(String)
@@ -13,6 +14,7 @@ public struct Panel: Decodable, Equatable {
         case input(Input)
         case result(Result)
         case buttons([Button])
+        case player(Player)
     }
 
     public struct Tile: Decodable, Equatable {
@@ -140,6 +142,7 @@ public struct Panel: Decodable, Equatable {
             case "input": return .input(try Input(from: decoder))
             case "result": return .result(try Result(from: decoder))
             case "buttons": return .buttons(Array(try values.decode([Button].self, forKey: .buttons).prefix(8)))
+            case "player": return .player(try Player(from: decoder))
             default: return nil
             }
         }
@@ -160,6 +163,7 @@ public struct Panel: Decodable, Equatable {
             case .input(let input): ["\(input.label.text): \(PanelValues(self).text(of: input))"]
             case .result(let result): ["\(result.label.text): \(PanelValues(self).text(of: result))"]
             case .buttons: []
+            case .player(let player): player.runs.map(\.code)
             }
         }
         return ([title?.text].compactMap { $0 } + lines).joined(separator: "\n")
