@@ -14,6 +14,8 @@ struct TurnView: View {
     let request: Request?
     let shownCode: ShownCode
     let onAnswer: (Request, Bool) -> Void
+    /// Sends the question of a button in a panel. Nil while Claude is answering.
+    let onAsk: ((String) -> Void)?
     let isSlow: Bool
     let textSize: Double
     let formulaWidth: Double
@@ -52,7 +54,7 @@ struct TurnView: View {
                 case .text(let text):
                     AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
                 // This may become a drawing, so do not show an empty code block first.
-                case .code(let language, "") where "svg".hasPrefix(language): EmptyView()
+                case .code(let language, "") where "svg".hasPrefix(language) || "panel".hasPrefix(language): EmptyView()
                 case .list(let items):
                     ListView(items: items, textSize: textSize, formulaWidth: formulaWidth)
                 case .table(let rows):
@@ -69,6 +71,10 @@ struct TurnView: View {
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 case .math(let latex):
                     FormulaView(latex: latex, textSize: textSize)
+                case .panel(let json, let isComplete):
+                    PanelView(
+                        json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk
+                    )
                 case .drawing(let svg, let isComplete):
                     DrawingView(
                         svg: isComplete ? svg : nil, isFinished: isFinished && answer == turn.answer,

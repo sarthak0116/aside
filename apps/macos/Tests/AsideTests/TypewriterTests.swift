@@ -67,4 +67,11 @@ struct TypewriterTests {
         // The rest never comes, so what there is must show.
         #expect(show(#"So \(\frac{1}{2}\) is \(x"#, isAnswering: false) == #"So \(\frac{1}{2}\) is \(x"#)
     }
+
+    /// Its JSON must never be on screen.
+    @Test func showsAPanelAtOnce() {
+        let answer = "Hi\n```panel\n{\"items\": []}\n```\nBye"
+        #expect(Typewriter.skipDrawing(in: answer, shown: 4) == answer.count - 4)
+        #expect(Typewriter.skipDrawing(in: answer, shown: 14) == answer.count - 4)
+    }
 }

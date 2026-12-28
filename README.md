@@ -10,6 +10,8 @@ Aside runs the `claude` command-line tool in the background and shows the answer
 
 Formulas show as real math. Copy gives their LaTeX source.
 
+When a picture says more than text, Claude makes a small interface for the task: your day as a list, the weather with a chart, a loan calculator with sliders, a checklist or a countdown. Aside draws it with its own glass controls, so it cannot run code. A button in it sends the next question for you. Point at it to see which one.
+
 ## Requirements
 
 - macOS 26 or later

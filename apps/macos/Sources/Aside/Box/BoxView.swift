@@ -190,6 +190,7 @@ struct BoxView: View {
                         request: turn.id == chat.turns.last?.id ? chat.requests.first : nil,
                         shownCode: state.shownCode,
                         onAnswer: { chat.answer($0, allow: $1) },
+                        onAsk: chat.isAnswering ? nil : chat.send,
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         // Leaves room for the margins and for a list that is indented.
