@@ -25,6 +25,7 @@ final class BoxController {
     /// The size the user chose. The box is smaller on a screen that is too small for it.
     private var width = AsideCore.Settings().width
     private var height = AsideCore.Settings().height
+    private var isTakingScreenshot = false
     /// The box when the user started to resize it.
     private var resizeStart: NSRect?
 
@@ -44,7 +45,8 @@ final class BoxController {
         panel = BoxPanel(content: hostingView)
         announcer = Announcer(chat: chat, window: panel)
         missedAnswer = MissedAnswer(chat: chat, window: panel)
-        state.onAddFiles = { [weak self] in self?.chooseFiles() }
+        state.onAdd = { [weak self] in self?.openAddMenu() }
+        state.onDictate = { [weak self] in self?.dictate() }
         panel.dropTarget.onDrop = { [weak self] in
             self?.chat.attach($0)
             self?.show()
@@ -258,7 +260,38 @@ final class BoxController {
         return true
     }
 
-    func chooseFiles() {
+    private func openAddMenu() {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Add Files…", action: #selector(chooseFiles), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: "Take Screenshot", action: #selector(takeScreenshot), keyEquivalent: "S").target = self
+        // Above the button, so the input stays visible. macOS moves it if the screen ends there.
+        menu.popUp(positioning: nil, at: NSPoint(x: panel.box.minX + 10, y: panel.box.minY + 44 + menu.size.height), in: nil)
+    }
+
+    @objc func takeScreenshot() {
+        guard NSApp.modalWindow == nil, !isTakingScreenshot else { return }
+        guard Screenshot.isAllowed else {
+            chat.refuse(Screenshot.refusal)
+            return show()
+        }
+        isTakingScreenshot = true
+        // The box must not cover what the user wants to show.
+        hide()
+        Screenshot.take { [weak self] in
+            guard let self else { return }
+            isTakingScreenshot = false
+            if let image = $0 { chat.attach([image]) }
+            show()
+        }
+    }
+
+    /// Dictation belongs to macOS, which asks the user to turn it on first. It types into the field with the keyboard.
+    private func dictate() {
+        panel.focusInput()
+        NSApp.sendAction(Selector(("startDictation:")), to: NSApp, from: nil)
+    }
+
+    @objc func chooseFiles() {
         // Cmd+O also works while a dialog is open.
         guard NSApp.modalWindow == nil else { return }
         let dialog = NSOpenPanel()

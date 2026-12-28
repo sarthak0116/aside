@@ -166,6 +166,7 @@ public final class Chat: ObservableObject {
         refusal = nil
     }
 
+    public func refuse(_ reason: String) { refusal = reason }
     public func dismissRefusal() { refusal = nil }
 
     /// Claude wrote the question of a button, so a link in it is not from the user.

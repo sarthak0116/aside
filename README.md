@@ -39,6 +39,8 @@ open /Applications/Aside.app
 | Cmd+. | Stop the answer |
 | Cmd+Shift+C | Copy the last answer |
 | Cmd+N | New chat |
+| Cmd+O | Add files |
+| Cmd+Shift+S | Take a screenshot to ask about |
 | Cmd+F | Search your chats |
 | Cmd+Return | Allow what Claude asks for |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
@@ -67,9 +69,15 @@ To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Service
 
 ## Ask about files
 
-Drag files onto the box, copy them and press Cmd+V, or choose them with the + button or Cmd+O. You can add images, PDFs and text files, up to 5 for each question. To ask about a screenshot, copy it and press Cmd+V.
+Drag files onto the box, copy them and press Cmd+V, or choose them with the + button or Cmd+O. You can add images, PDFs and text files, up to 5 for each question.
+
+To ask about something on the screen, press Cmd+Shift+S in the box, or choose Ask About a Screenshot from the menu bar icon. Then drag over a part of the screen, or press Space and click a window. The first time, macOS asks you to allow Aside to record the screen. Aside takes a picture only when you ask for one.
 
 Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac, unless you allow an ability to.
+
+## Speak your question
+
+Press the microphone button. It starts Dictation, which is part of macOS and has its own settings in System Settings > Keyboard.
 
 ## Ask about a web page
 

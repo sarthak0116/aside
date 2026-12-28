@@ -24,7 +24,8 @@ final class BoxState: ObservableObject {
     var onFollow: ([AnswerStep]) -> Void = { _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
-    var onAddFiles: () -> Void = {}
+    var onAdd: () -> Void = {}
+    var onDictate: () -> Void = {}
     @Published var edit: QuestionEdit?
     var unusedEdit: UnusedEdit?
     var onEdit: () -> Void = {}
@@ -276,8 +277,8 @@ struct BoxView: View {
         return HStack(alignment: .bottom, spacing: 8) {
             // Reading can take a while, for example if a file is still in iCloud.
             IconButton(
-                symbol: chat.loading == nil ? "plus" : "hourglass", label: chat.loading == nil ? "Add Files" : "Adding Files…",
-                keys: chat.loading == nil ? "⌘O" : "", size: 13, lightsUp: false, action: state.onAddFiles
+                symbol: chat.loading == nil ? "plus" : "hourglass", label: chat.loading == nil ? "Add Files or a Screenshot" : "Adding Files…",
+                size: 13, lightsUp: false, action: state.onAdd
             )
                 .frame(height: row)
             TextField(
@@ -309,6 +310,8 @@ struct BoxView: View {
                 }
                 .frame(height: row)
             }
+            IconButton(symbol: "mic", label: "Dictate", lightsUp: false, action: state.onDictate)
+                .frame(height: row)
             modelButton.frame(height: row)
             sendButton.frame(height: row)
         }

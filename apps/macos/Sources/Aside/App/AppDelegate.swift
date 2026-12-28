@@ -169,6 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc private func addFiles() { box.chooseFiles() }
+    @objc private func takeScreenshot() { box.takeScreenshot() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
     /// Keeps the standard name, so macOS can tell that reading the clipboard is part of a paste.
@@ -220,6 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if !chat.lastChat.isEmpty {
             menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "").target = self
         }
+        menu.addItem(withTitle: "Ask About a Screenshot", action: #selector(takeScreenshot), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = makeRecentChatsMenu()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
@@ -255,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(withTitle: "Stop", action: #selector(stopAnswer), keyEquivalent: ".").target = self
         menu.addItem(withTitle: "Allow", action: #selector(allowRequest), keyEquivalent: "\r").target = self
         menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
+        // The capital S means Cmd+Shift+S.
+        menu.addItem(withTitle: "Take Screenshot", action: #selector(takeScreenshot), keyEquivalent: "S").target = self
         menu.addItem(withTitle: "Search Chats…", action: #selector(searchChats), keyEquivalent: "f").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
