@@ -44,8 +44,9 @@ final class ReadingPosition: ObservableObject {
         // so scroll once after it.
         DispatchQueue.main.async { [weak self] in
             self?.isScrollPending = false
-            self?.scrollToTarget()
+            // First, because SwiftUI does not draw a change that comes right after the start of an animated scroll.
             self?.updateMore()
+            self?.scrollToTarget()
         }
     }
 
