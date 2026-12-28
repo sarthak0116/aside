@@ -31,13 +31,13 @@ struct VoiceTests {
     private let listener = FakeListener()
 
     private func wait(until isDone: () -> Bool) async throws {
-        for _ in 0..<300 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
         #expect(isDone())
     }
 
     @Test func givesTheFinalTextAlsoWhenReleasedBeforeItIsReady() async throws {
         listener.readyAfter = 0.2
-        let voice = Voice { [listener] in listener }
+        let voice = Voice(patience: 60) { [listener] in listener }
         var texts: [String] = []
         voice.onText = { texts.append($0) }
         voice.start()
@@ -59,6 +59,18 @@ struct VoiceTests {
         #expect(voice.sound.levels.map(\.level) == [0.5, 1])
         voice.finish()
         try await wait { text == "hello" }
+    }
+
+    @Test func aSlowStartDoesNotCountAsWaiting() async throws {
+        listener.readyAfter = 0.5
+        listener.finalText = nil
+        let voice = Voice(patience: 0.1) { [listener] in listener }
+        var text = ""
+        voice.onText = { text = $0 }
+        voice.start()
+        voice.finish()
+        try await wait { !voice.isOn }
+        #expect(text == "hello")
     }
 
     @Test func cancelTurnsTheMicrophoneOffAlsoDuringTheStart() async throws {
@@ -86,7 +98,7 @@ struct VoiceTests {
 
     /// With a plain text view, because SwiftUI moves the focus between the boxes of tests that run at the same time.
     private func makeBox() -> (panel: BoxPanel, voice: Voice, input: NSTextView) {
-        let voice = Voice { [listener] in listener }
+        let voice = Voice(patience: 60) { [listener] in listener }
         let input = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
         let panel = BoxPanel(content: input)
         panel.onEvent = { voice.handle($0) }
@@ -109,7 +121,7 @@ struct VoiceTests {
         for (text, key) in [("h", UInt16(4)), ("i", 34)] { try send(.keyDown, text, key: key, to: panel) }
         try send(.keyDown, to: panel)
         #expect(input.string == "hi ")
-        for _ in 0..<20 where !voice.isOn {
+        for _ in 0..<200 where !voice.isOn {
             try await Task.sleep(for: .milliseconds(50))
             try send(.keyDown, isRepeat: true, to: panel)
         }

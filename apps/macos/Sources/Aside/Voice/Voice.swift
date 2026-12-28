@@ -58,11 +58,11 @@ final class Voice: ObservableObject {
         isFinishing = true
         Task { @MainActor [starting] in
             await starting?.value
+            // The final text might never come. A slow start does not count, or the words would be lost.
+            DispatchQueue.main.asyncAfter(deadline: .now() + patience) { [weak self] in self?.complete(nil, of: listener) }
             let text = try? await listener.finish()
             complete(text, of: listener)
         }
-        // The microphone is off by then, but the final text might never come.
-        DispatchQueue.main.asyncAfter(deadline: .now() + patience) { [weak self] in self?.complete(nil, of: listener) }
     }
 
     private func complete(_ text: String?, of listener: Listener) {
