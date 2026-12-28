@@ -56,6 +56,8 @@ To resize the box, drag its edges or corners. Hold Option to move the opposite e
 
 To change the shortcut, the model, the text size and more, or to start Aside at login, choose Settings from the menu bar icon. See [Settings](docs/settings.md).
 
+To keep a countdown, a checklist or a calculator in view, drag it out of the chat by its title. It becomes its own piece of glass that floats over your apps and stays when you close the box or start a new chat. It works without Claude, so it uses nothing of your limits until you press a button that asks something. Close it to put it back. If its chat is still open, your ticks and values are there too. Quitting Aside closes it.
+
 When an answer is a list of steps, press the numbered list button to see one step at a time in a small box over the app you need them in.
 
 ## Recent chats

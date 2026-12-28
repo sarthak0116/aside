@@ -12,6 +12,10 @@ final class BoxController {
     private let state = BoxState()
     private let typewriter = Typewriter()
     private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
+    private(set) lazy var peel = PeelController(state: state, chat: chat) { [weak self] in
+        self?.chat.send($0, isFromButton: true)
+        self?.show()
+    }
     let panel: BoxPanel
     private let announcer: Announcer
     private var heights: AnyCancellable?
@@ -77,6 +81,7 @@ final class BoxController {
         state.onEdit = { [weak self] in _ = self?.editLastQuestion() }
         edits = chat.$turns.sink { [state] in state.follow($0) }
         state.onFollow = { [weak self] in self?.follow($0) }
+        state.onPeel = { [weak self] in self?.peel.handle($0, of: $1) }
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
         heights = state.$composerHeight
             .combineLatest(
@@ -96,7 +101,7 @@ final class BoxController {
     }
 
     /// Every window that can show a part of the chat, or that the box is open.
-    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel] }
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel] + peel.windows }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
@@ -104,6 +109,7 @@ final class BoxController {
         state.glassTint = settings.glassTint
         // Never set back, because macOS 27 then ignores the next `.none`, and the box would be in screenshots although the
         // setting is on. Turning it off works from the next launch.
+        peel.hidesInScreenshots = settings.hideInScreenshots
         if settings.hideInScreenshots { windows.forEach { $0.sharingType = .none } }
         (width, height) = (settings.width, settings.height)
         if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }

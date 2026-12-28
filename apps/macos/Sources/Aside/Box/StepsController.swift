@@ -69,4 +69,7 @@ final class StepsPanel: BoxPanel {
 /// Without this, the first click on a window that has no keyboard focus does nothing.
 final class ClickThroughView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// A text field inside still asks for the keyboard itself.
+    override var needsPanelToBecomeKey: Bool { false }
 }
