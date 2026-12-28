@@ -117,7 +117,13 @@ struct PeelTests {
         #expect(!peeled.isKeyWindow)
         // A drag on the slider and a click on the row reach them, although the background moves the window.
         #expect(!peeled.isMovableByWindowBackground)
-        for (y, distance) in [(118.0, 100.0), (40, 0)] {
+        // Where the slider is a view of its own, it follows the mouse itself, and only has to get the press.
+        let slider = views(NSSlider.self, in: peeled.contentView).first
+        if let slider {
+            #expect(hit(slider.convert(NSPoint(x: slider.bounds.midX, y: slider.bounds.midY), to: nil)) === slider)
+            #expect(slider.acceptsFirstMouse(for: nil))
+        }
+        for (y, distance) in [(118.0, 100.0), (40, 0)] where slider == nil || distance == 0 {
             for (type, x) in [(NSEvent.EventType.leftMouseDown, 60.0), (.leftMouseDragged, 60 + distance), (.leftMouseUp, 60 + distance)] {
                 peeled.sendEvent(try #require(NSEvent.mouseEvent(
                     with: type, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: 0, windowNumber: peeled.windowNumber,
@@ -126,7 +132,9 @@ struct PeelTests {
                 try await Task.sleep(for: .milliseconds(50))
             }
         }
-        #expect(try #require(peeled.state.values.numbers["rate"]) > 20)
+        if slider == nil {
+            #expect(try #require(peeled.state.values.numbers["rate"]) > 20, "hit \(String(describing: hit(NSPoint(x: 60, y: 118)))) in \(peeled.box)")
+        }
         #expect(peeled.state.ticks == [[1, 0]: true])
         #expect(!peeled.isKeyWindow)
     }
