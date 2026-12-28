@@ -9,10 +9,11 @@ struct PanelView: View {
     let isFinished: Bool
     let textSize: Double
     let onAsk: ((String) -> Void)?
+    let onPeel: (Peel, PanelState) -> Void
 
     var body: some View {
         if let json, let panel = Panel(json: json) {
-            PanelContent(panel: panel, textSize: textSize, onAsk: onAsk)
+            PanelContent(state: PanelState(panel), panel: panel, textSize: textSize, onAsk: onAsk, onPeel: onPeel)
                 .transition(.appearing)
         } else if json == nil, !isFinished {
             StatusView(status: .arranging, textSize: textSize)
@@ -23,22 +24,37 @@ struct PanelView: View {
 }
 
 /// What the user has set. It lives here because `@State` needs full Xcode.
-private final class PanelState: ObservableObject {
+/// A panel keeps it when the user takes it out of the chat.
+final class PanelState: ObservableObject {
+    enum Place { case chat, moving, desktop }
+
+    let panel: Panel
+    @Published var place = Place.chat
     @Published var values: PanelValues
     /// The boxes the user has ticked or cleared, by the place of the item and the row.
     @Published var ticks: [[Int]: Bool] = [:]
-    init(_ panel: Panel) { values = PanelValues(panel) }
+    init(_ panel: Panel) {
+        self.panel = panel
+        values = PanelValues(panel)
+    }
 }
 
-private struct PanelContent: View {
+struct PanelContent: View {
     let panel: Panel
     let textSize: Double
     let onAsk: ((String) -> Void)?
+    /// Nil outside the chat.
+    let onPeel: ((Peel, PanelState) -> Void)?
+    /// Nil in the chat.
+    let onClose: (() -> Void)?
     @StateObject private var state: PanelState
 
-    init(panel: Panel, textSize: Double, onAsk: ((String) -> Void)?) {
-        (self.panel, self.textSize, self.onAsk) = (panel, textSize, onAsk)
-        _state = StateObject(wrappedValue: PanelState(panel))
+    init(
+        state: @autoclosure @escaping () -> PanelState, panel: Panel, textSize: Double, onAsk: ((String) -> Void)?,
+        onPeel: ((Peel, PanelState) -> Void)?, onClose: (() -> Void)? = nil
+    ) {
+        (self.panel, self.textSize, self.onAsk, self.onPeel, self.onClose) = (panel, textSize, onAsk, onPeel, onClose)
+        _state = StateObject(wrappedValue: state())
     }
 
     private enum Piece {
@@ -62,17 +78,50 @@ private struct PanelContent: View {
     }
 
     var body: some View {
+        if let onPeel, state.place == .desktop {
+            Button { onPeel(.putBack, state) } label: {
+                HStack(spacing: 6) {
+                    SymbolImage(name: panel.symbol).foregroundStyle(paint(panel.color))
+                    Text("\(panel.title?.text ?? "This view") is on your desktop")
+                    Spacer(minLength: 0)
+                    Image(systemName: "pip.exit").fontWeight(.medium).accessibilityHidden(true)
+                }
+                .font(.system(size: textSize))
+                .modifier(GlassPiece())
+                .contentShape(.rect)
+            }
+            .buttonStyle(HoverStyle(lightsUp: false))
+            .tip("Put Back in the Chat")
+        } else {
+            // Not removed during the drag, which would end with it.
+            content.opacity(onPeel != nil && state.place == .moving ? 0 : 1)
+        }
+    }
+
+    @ViewBuilder private var header: some View {
+        let title = HStack(spacing: 6) {
+            SymbolImage(name: panel.symbol).foregroundStyle(paint(panel.color))
+            Text(panel.title?.text ?? "")
+        }
+        .font(.system(size: textSize + 1, weight: .semibold))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHidden(panel.title == nil)
+        if let onPeel {
+            title.modifier(PeelRow { [state] in onPeel($0, state) })
+        } else if let onClose {
+            HStack(spacing: 6) {
+                title
+                Spacer(minLength: 0)
+                IconButton(symbol: "xmark", label: "Close", size: 11, action: onClose)
+            }
+        }
+    }
+
+    private var content: some View {
         GlassEffectContainer(spacing: 4) {
             VStack(alignment: .leading, spacing: 8) {
-                if let title = panel.title?.text {
-                    HStack(spacing: 6) {
-                        SymbolImage(name: panel.symbol).foregroundStyle(paint(panel.color))
-                        Text(title)
-                    }
-                    .font(.system(size: textSize + 1, weight: .semibold))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                }
+                header
                 ForEach(Array(pieces.enumerated()), id: \.offset) { place, piece in
                     switch piece {
                     case .item(let item): view(of: item, at: place)

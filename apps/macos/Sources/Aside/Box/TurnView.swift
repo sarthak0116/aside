@@ -16,6 +16,7 @@ struct TurnView: View {
     let onAnswer: (Request, Bool) -> Void
     /// Sends the question of a button in a panel. Nil while Claude is answering.
     let onAsk: ((String) -> Void)?
+    let onPeel: (Peel, PanelState) -> Void
     let isSlow: Bool
     let textSize: Double
     let formulaWidth: Double
@@ -73,7 +74,8 @@ struct TurnView: View {
                     FormulaView(latex: latex, textSize: textSize)
                 case .panel(let json, let isComplete):
                     PanelView(
-                        json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk
+                        json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk,
+                        onPeel: onPeel
                     )
                 case .drawing(let svg, let isComplete):
                     DrawingView(

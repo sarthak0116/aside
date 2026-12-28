@@ -22,6 +22,7 @@ final class BoxState: ObservableObject {
         height == 0 ? BoxView.maxConversationHeight : max(height - composerHeight - BoxView.headerHeight, BoxView.minConversationHeight)
     }
     var onFollow: ([AnswerStep]) -> Void = { _ in }
+    var onPeel: (Peel, PanelState) -> Void = { _, _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onAdd: () -> Void = {}
@@ -80,8 +81,6 @@ struct BoxView: View {
     @ObservedObject var voice: Voice
     let onNewChat: () -> Void
     let onStop: () -> Void
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -135,13 +134,7 @@ struct BoxView: View {
         // The input stays on the bottom edge while the height glides, and the chat fills the rest.
         .frame(maxHeight: .infinity, alignment: .bottom)
         .onChange(of: chat.turns.isEmpty) { if $1 { state.conversationHeight = 0 } }
-        // Clear glass over a busy screen makes text hard to read.
-        .background {
-            GeometryReader { box in
-                Color(nsColor: .windowBackgroundColor).opacity(tint)
-                    .clipShape(.rect(cornerRadius: BoxPanel.cornerRadius(forHeight: box.size.height)))
-            }
-        }
+        .modifier(BoxTint(tint: state.glassTint))
         .onChange(of: state.openCount) { isInputFocused = true }
         .onChange(of: chat.turns.last) { typewriter.update(with: $1, isAnswering: chat.isAnswering) }
         .onChange(of: chat.isAnswering) { typewriter.update(with: chat.turns.last, isAnswering: $1) }
@@ -151,14 +144,12 @@ struct BoxView: View {
         }
         .coordinateSpace(.named(Self.space))
         .environment(\.tips, state.tips)
-        .environment(\.openURL, OpenURLAction { url in
-            // Answers can contain any link. Only open web pages.
-            ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
-        })
+        .environment(\.openURL, Self.openWebPage)
     }
 
-    private var tint: Double {
-        contrast == .increased || reduceTransparency ? max(state.glassTint, 0.85) : state.glassTint
+    /// Answers can contain any link. Only open web pages.
+    static let openWebPage = OpenURLAction { url in
+        ["http", "https"].contains(url.scheme?.lowercased()) ? .systemAction : .discarded
     }
 
     private var visibleConversationHeight: CGFloat { min(state.conversationHeight, state.maxConversationHeight) }
@@ -192,6 +183,7 @@ struct BoxView: View {
                         shownCode: state.shownCode,
                         onAnswer: { chat.answer($0, allow: $1) },
                         onAsk: chat.isAnswering ? nil : { chat.send($0, isFromButton: true) },
+                        onPeel: state.onPeel,
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         // Leaves room for the margins and for a list that is indented.
