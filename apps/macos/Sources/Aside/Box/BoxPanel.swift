@@ -16,6 +16,13 @@ class BoxPanel: NSPanel {
     var onFocus: () -> Void = {}
     /// Scrolls the chat by this many pages.
     var onPage: (CGFloat) -> Void = { _ in }
+    /// The space bar has been held down, and then released.
+    var onHold: () -> Void = {}
+    var onRelease: () -> Void = {}
+    static let spaceBar: UInt16 = 49
+    static let holdTime = 0.35
+    private var hold: DispatchWorkItem?
+    private var isHolding = false
     /// The box closed, or the user went on in another window.
     var onLeave: () -> Void = {}
     let dropTarget = DropTarget()
@@ -130,6 +137,8 @@ class BoxPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
+        // The box does not hear about the release of the key any more.
+        endHold()
         onLeave()
     }
 
@@ -138,6 +147,8 @@ class BoxPanel: NSPanel {
             onUse()
             if onEvent(event) { return }
         }
+        if event.type == .keyDown, event.keyCode != Self.spaceBar { hold?.cancel() }
+        if event.type == .keyUp, event.keyCode == Self.spaceBar { endHold() }
         if event.type == .keyDown, handle(event) { return }
         super.sendEvent(event)
     }
@@ -153,6 +164,10 @@ class BoxPanel: NSPanel {
                $0.isLetter || $0.isNumber || $0.isPunctuation || $0.isSymbol || $0 == " " && firstResponder === self
            }) == true {
             focusInput()
+        }
+        if event.keyCode == Self.spaceBar {
+            if event.isARepeat { return isHolding || hold?.isCancelled == false }
+            waitForHold(event)
         }
 
         let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53, upArrow: UInt16 = 126
@@ -179,6 +194,41 @@ class BoxPanel: NSPanel {
         default:
             return false
         }
+    }
+
+    /// The space is typed at once, so that typing never waits. If the key stays down, the space is taken back.
+    private func waitForHold(_ event: NSEvent) {
+        hold?.cancel()
+        guard event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]),
+              let editor = firstResponder as? NSTextView, editor.isEditable else { return }
+        let text = editor.string, selection = editor.selectedRange()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, firstResponder === editor else { return }
+            // All of the text, because macOS can also turn two spaces into a period.
+            editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+            editor.setSelectedRange(selection)
+            isHolding = true
+            onHold()
+        }
+        hold = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdTime, execute: work)
+    }
+
+    private func endHold() {
+        hold?.cancel()
+        if isHolding {
+            isHolding = false
+            onRelease()
+        }
+    }
+
+    /// Types the words at the cursor.
+    func insert(_ words: String) {
+        focusInput()
+        guard let editor = firstResponder as? NSTextView, editor.isEditable else { return }
+        let before = (editor.string as NSString).substring(to: editor.selectedRange().location)
+        let needsSpace = before.last.map { !$0.isWhitespace } ?? false
+        editor.insertText((needsSpace ? " " : "") + words, replacementRange: editor.selectedRange())
     }
 
     /// A click on an answer takes the keyboard from the input. Typing and pasting give it back.

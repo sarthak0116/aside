@@ -24,6 +24,8 @@
     <string>An ability that you allowed wants to control this app. Aside asks you each time.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>So that Claude can answer questions about your events. Aside asks you before each change.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>So that you can speak your questions. Aside listens only while you hold Space or after you press the microphone button.</string>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>So that Claude can answer questions about your reminders. Aside asks you before each change.</string>
     <key>NSServices</key>
