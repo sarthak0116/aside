@@ -1,5 +1,5 @@
 import AppKit
-import AsideCore
+@testable import AsideCore
 import Testing
 @testable import Aside
 
@@ -79,6 +79,40 @@ struct BoxPanelTests {
         }
         #expect(chat.turns.isEmpty)
         #expect(!chat.lastChat.isEmpty)
+    }
+
+    /// The chat scrolls to its last question then, and the button must be drawn all the same.
+    @Test func moreButtonIsThereWhenALongChatOpens() async throws {
+        let chat = Chat(findClaude: { nil })
+        let controller = BoxController(chat: chat), panel = controller.panel
+        panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(100))
+        let answer = Array(repeating: "A line.", count: 40).joined(separator: "\n\n")
+        chat.open((1...3).map { Turn(question: "\($0)", answer: answer) }, shownCount: 0)
+
+        func scrollView(in view: NSView?) -> NSScrollView? {
+            (view as? NSScrollView) ?? view?.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+        func top() -> CGFloat { scrollView(in: panel.contentView)?.documentVisibleRect.minY ?? 0 }
+        // Until the chat has been at the last question for a while.
+        var last: CGFloat = 0, stillCount = 0
+        for _ in 0..<100 where stillCount < 5 {
+            try await Task.sleep(for: .milliseconds(100))
+            stillCount = top() > 0 && top() == last ? stillCount + 1 : 0
+            last = top()
+        }
+        #expect(stillCount == 5)
+        let room = panel.box.minX - panel.frame.minX
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            panel.sendEvent(try #require(NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: room + panel.box.width / 2, y: room + 65), modifierFlags: [], timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )))
+        }
+        for _ in 0..<50 where top() == last { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(top() > last)
     }
 
     @Test func pageKeysScrollAndCmdWCloses() throws {
