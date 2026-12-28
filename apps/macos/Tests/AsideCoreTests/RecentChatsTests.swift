@@ -8,7 +8,7 @@ struct RecentChatsTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/Chats")
     private let recent: RecentChats
 
-    init() { recent = RecentChats(folder: folder) }
+    init() { recent = RecentChats(folder: folder, countLimit: 20) }
 
     private func turn(_ question: String, _ answer: String = "answer", chat: UUID, at seconds: Double = 0) -> Turn {
         Turn(question: question, answer: answer, chatID: chat, date: Date(timeIntervalSinceReferenceDate: seconds))
@@ -80,6 +80,26 @@ struct RecentChatsTests {
         for count in 1...50 { recent.save((1...count).map { turn("\($0)", chat: id) }) }
         #expect(recent.turns(of: id)?.count == 50)
         #expect(recent.list().count == 1)
+    }
+
+    @Test func findsAndDeletesChats() async {
+        let (tap, sky) = (UUID(), UUID())
+        recent.save([turn("Email to my landlord", "The **tap** is leaking.", chat: tap, at: 1), turn("Shorter", "Fix the café tap", chat: tap, at: 2)])
+        recent.save([turn("Why is the sky blue?", "Rayleigh " + String(repeating: "light ", count: 100), chat: sky, at: 3)])
+        let chats = await withCheckedContinuation { done in recent.readAll { done.resume(returning: $0) } }
+        #expect(chats.map(\.id) == [sky, tap])
+        func found(_ search: String) -> [UUID] { chats.filter { $0.matches(search) }.map(\.id) }
+        #expect(found("") == [sky, tap])
+        #expect(found("CAFE landlord") == [tap])
+        #expect(found("the") == [sky, tap])
+        #expect(found("landlord blue").isEmpty)
+        #expect(chats[1].excerpt(for: "leaking") == "…to my landlord The tap is leaking. Shorter Fix the café tap")
+        #expect(chats[0].excerpt(for: "rayleigh")?.hasSuffix("…") == true)
+        #expect(chats[0].excerpt(for: " ") == nil)
+        let entry = RecentChats.Entry(id: UUID(), title: "", date: .now)
+        #expect(RecentChats.Contents(entry: entry, text: String(repeating: "字", count: 50) + "天空").excerpt(for: "天空") == "…天空")
+        recent.delete(sky)
+        #expect(recent.list().map(\.id) == [tap])
     }
 
     @Test func keepsTwentyChats() {
