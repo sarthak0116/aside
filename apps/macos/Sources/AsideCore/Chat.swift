@@ -165,7 +165,7 @@ public final class Chat: ObservableObject {
         isAnswering = true
         unfinished += 1
         let missing = attachments.filter { !$0.isAvailable }
-        process.ask(reminder + Turn.note(about: missing) + turn.prompt, with: attachments)
+        process.ask(Self.clock() + reminder + Turn.note(about: missing) + turn.prompt, with: attachments)
         needsReminder = false
     }
 
@@ -297,6 +297,13 @@ public final class Chat: ObservableObject {
             onEvent: { [weak self] in self?.handle($1, from: $0) },
             onExit: { [weak self] in self?.handleExit(of: $0) }
         )
+    }
+
+    /// Goes with each question, because `claude` starts long before it and has no clock.
+    static func clock(at date: Date = .now, in zone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .complete, time: .shortened)
+        style.timeZone = zone
+        return "(Sent by Aside: it is \(date.formatted(style)), time zone \(zone.identifier).)\n\n"
     }
 
     /// The answered turns as text, newest kept first if the chat is too long to send again.

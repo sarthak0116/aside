@@ -83,6 +83,15 @@ struct ChatTests {
         #expect(chat.name(of: .sonnet) == "Sonnet")
     }
 
+    @Test func tellsTheTimeWithEachQuestion() throws {
+        let zone = try #require(TimeZone(identifier: "America/New_York"))
+        let note = Chat.clock(at: Date(timeIntervalSince1970: 1_798_310_460), in: zone)
+        // The rest depends on the region of the Mac.
+        #expect(note.contains("2026"))
+        #expect(note.contains(":41"))
+        #expect(note.contains("America/New_York"))
+    }
+
     @Test func searchesUntilTheFirstWordsArrive() async throws {
         let chat = try makeChat()
         var answers: [String] = []
