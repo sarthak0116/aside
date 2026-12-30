@@ -53,7 +53,8 @@ struct PlayerViewTests {
         #expect(state.index == 0)
         // The picture.
         try click(panel, fromTop: 180 + GlassPanel.room)
-        try await Task.sleep(for: .milliseconds(100))
+        // SwiftUI moves the focus a moment later.
+        for _ in 0..<200 where panel.firstResponder is NSTextView { try await Task.sleep(for: .milliseconds(10)) }
         try press(right, 124, in: panel)
         try press(right, 124, in: panel)
         #expect(state.index == 2)
