@@ -15,6 +15,13 @@ public struct Player: Decodable, Equatable {
 
     private static let longestCode = 20_000
 
+    /// For the prompt.
+    static let example = #"""
+        {"type":"player","language":"python","inputs":[{"name":"a","label":"Numbers","value":[5,2,4,1]}],\#
+        "code":"def bubble_sort(a):\n  for i in range(len(a) - 1):\n    for j in range(len(a) - 1 - i):\n      if a[j] > a[j + 1]:\n        a[j], a[j + 1] = a[j + 1], a[j]\n  return a",\#
+        "script":"function run({a}, show) {\n  const done = [];\n  for (let i = 0; i < a.length - 1; i++) {\n    for (let j = 0; j < a.length - 1 - i; j++) {\n      show({line: 4, note: `Is ${a[j]} bigger than ${a[j + 1]}?`, vars: {i, j}, array: {values: a, compare: [j, j + 1], done}});\n      if (a[j] > a[j + 1]) {\n        [a[j], a[j + 1]] = [a[j + 1], a[j]];\n        show({line: 5, note: 'Yes, so swap them.', vars: {i, j}, array: {values: a, swap: [j, j + 1], done}});\n      }\n    }\n    done.push(a.length - 1 - i);\n  }\n  show({line: 6, note: 'Everything is in order.', array: {values: a, done: a.keys()}});\n}"}
+        """#
+
     public let language: String
     public let inputs: [Input]
     public let runs: [Run]
@@ -29,11 +36,12 @@ public struct Player: Decodable, Equatable {
         guard runs.allSatisfy({ max($0.code.count, $0.script.count) <= Self.longestCode }) else { throw Refusal("The code is too long.") }
     }
 
-    /// The input that Shuffle changes.
+    /// The input that Shuffle changes. Not a list that is in order, because a search may need that.
     public var shuffled: Input? {
         inputs.first {
             guard case .list(let values) = $0.value else { return false }
-            return values.count > 1 && values.allSatisfy(\.isNumber)
+            let numbers = values.compactMap { if case .number(let number) = $0 { number } else { nil } }
+            return numbers.count == values.count && numbers != numbers.sorted()
         }
     }
 
