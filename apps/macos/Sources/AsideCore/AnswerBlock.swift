@@ -24,6 +24,8 @@ public enum AnswerBlock: Equatable {
     case drawing(svg: String, isComplete: Bool)
     /// The JSON of a `Panel`.
     case panel(json: String, isComplete: Bool)
+    /// A new version of the text the user selected. It is plain text, not Markdown.
+    case rewrite(String, isComplete: Bool)
 
     /// Splits Markdown on ``` fences. A fence that is still open counts as code,
     /// so code looks right while the answer is being written.
@@ -33,6 +35,8 @@ public enum AnswerBlock: Equatable {
         var language: String?
         /// Code inside a list item is indented like the item, and so is the text after it. That is not part of them.
         var fenceIndent = 0
+        /// How many backticks end a rewrite, which can have code blocks of its own.
+        var rewriteFence: Int?
 
         func finishBlock(isClosed: Bool = false) {
             let content = lines.joined(separator: "\n")
@@ -41,6 +45,8 @@ public enum AnswerBlock: Equatable {
                 blocks.append(.drawing(svg: content, isComplete: isClosed))
             } else if language?.lowercased() == "panel" {
                 blocks.append(.panel(json: content, isComplete: isClosed))
+            } else if language?.lowercased() == "rewrite" {
+                blocks.append(.rewrite(content.trimmingCharacters(in: .whitespacesAndNewlines), isComplete: isClosed))
             } else if let language {
                 blocks.append(.code(language: language, content))
             } else {
@@ -50,9 +56,13 @@ public enum AnswerBlock: Equatable {
 
         for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") {
+            let fence = trimmed.prefix { $0 == "`" }.count
+            if fence >= 3, rewriteFence.map({ fence >= $0 && fence == trimmed.count }) ?? true {
                 finishBlock(isClosed: true)
-                language = language == nil ? String(trimmed.dropFirst(3)) : nil
+                // With one more fence, it is not certain that the rewrite before it ended where it should.
+                blocks = blocks.map { if case .rewrite(let text, _) = $0, rewriteFence == nil { .rewrite(text, isComplete: false) } else { $0 } }
+                language = language == nil ? String(trimmed.dropFirst(fence)) : nil
+                rewriteFence = language?.lowercased() == "rewrite" ? fence : nil
                 fenceIndent = line.prefix { $0 == " " }.count
             } else {
                 let indent = line.prefix { $0 == " " }.count
@@ -77,6 +87,12 @@ public enum AnswerBlock: Equatable {
         let blocks = parse(markdown)
         guard blocks.count == 1, case .drawing(let svg, _) = blocks[0] else { return nil }
         return svg
+    }
+
+    /// The last rewrite in an answer.
+    public static func rewrite(in markdown: String) -> (text: String, isComplete: Bool)? {
+        for case .rewrite(let text, let isComplete) in parse(markdown).reversed() { return (text, isComplete) }
+        return nil
     }
 
     private static func splitLists(_ content: String) -> [AnswerBlock] {
@@ -192,6 +208,7 @@ public enum AnswerBlock: Equatable {
             case .math(let latex): latex
             case .drawing(let svg, _): Drawing.label(of: svg)
             case .panel(let json, _): Panel(json: json)?.plainText
+            case .rewrite(let text, _): text
             }
         }.joined(separator: "\n")
     }

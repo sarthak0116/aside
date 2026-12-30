@@ -72,6 +72,8 @@ struct TurnView: View {
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 case .math(let latex):
                     FormulaView(latex: latex, textSize: textSize)
+                case .rewrite(let text, _):
+                    Text(text)
                 case .panel(let json, let isComplete):
                     PanelView(
                         json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk,
