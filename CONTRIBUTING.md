@@ -21,5 +21,7 @@ You need macOS 26 or later and Swift 6.2 or later. Full Xcode is not required.
 ```sh
 cd apps/macos
 swift build
-swift test
+swift test --no-parallel
 ```
+
+The tests open real windows off the screen, which share the keyboard focus. In parallel, some of them fail now and then.

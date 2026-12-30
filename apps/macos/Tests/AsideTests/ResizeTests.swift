@@ -93,6 +93,8 @@ struct ResizeTests {
             panel.alphaValue = 0
             panel.orderFrontRegardless()
             for _ in 0..<300 where panel.box.height != 300 { try await Task.sleep(for: .milliseconds(10)) }
+            // The box glides a little past its height and back, so it can have the right height before it is still.
+            try await Task.sleep(for: .seconds(Motion.settle))
             panel.box.origin = NSPoint(x: area.minX + 250, y: area.minY + bottom)
             let box = panel.box
             // On the round edge, 45 degrees around the corner.
