@@ -37,7 +37,9 @@ public enum ClaudeEvent: Equatable {
             }
         case "rate_limit_event":
             guard let info = json["rate_limit_info"] as? [String: Any],
-                  info["status"] as? String == "rejected" else { return nil }
+                  info["status"] as? String == "rejected",
+                  // The plan is used up, but the user pays for more, so the answer still comes.
+                  info["isUsingOverage"] as? Bool != true else { return nil }
             let seconds = info["resetsAt"] as? Double
             self = .limitReached(resetsAt: seconds.map(Date.init(timeIntervalSince1970:)))
         case "control_request":
