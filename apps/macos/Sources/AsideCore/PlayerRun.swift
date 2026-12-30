@@ -79,8 +79,8 @@ public enum PlayerRun {
         let kill = { if process.isRunning { _ = Darwin.kill(id, SIGKILL) } }
         // macOS cannot limit the memory of a process, and a script can fill several GB in its second.
         let start = Date.now
-        // On a queue of its own, because many runs at once use up the threads of the shared one.
-        let watch = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "player", qos: .userInitiated))
+        // On queues of their own, because many runs at once use up the threads of the shared one.
+        let watch = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "player limits", qos: .userInitiated))
         watch.schedule(deadline: .now(), repeating: .milliseconds(10))
         watch.setEventHandler { if memory(of: id) > memoryLimit || Date.now.timeIntervalSince(start) > timeout { kill() } }
         watch.resume()
@@ -88,7 +88,7 @@ public enum PlayerRun {
 
         let result = await withTaskCancellationHandler {
             await withCheckedContinuation { next in
-                DispatchQueue.global(qos: .userInitiated).async {
+                DispatchQueue(label: "player output", qos: .userInitiated).async {
                     let result = read(output.fileHandleForReading)
                     kill()
                     exit.wait()
