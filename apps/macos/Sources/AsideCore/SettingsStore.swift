@@ -39,8 +39,16 @@ public final class SettingsStore: ObservableObject {
     }
 
     public func load() {
-        // The file is briefly missing while some editors save.
-        guard let data = try? Data(contentsOf: file) else { return }
+        let data: Data
+        do {
+            data = try Data(contentsOf: file)
+        } catch CocoaError.fileReadNoSuchFile {
+            // The file is briefly missing while some editors save.
+            return
+        } catch {
+            problem = "Aside can't read the file. \(error.localizedDescription)"
+            return
+        }
         let result = Settings.read(data, current: settings)
         let newProblem = result.problems.isEmpty ? nil
             : result.problems.joined(separator: "\n") + "\n\nAside is using the last working value."
@@ -50,10 +58,14 @@ public final class SettingsStore: ObservableObject {
 
     private func save() {
         var json: [String: Any] = [:]
-        if let data = try? Data(contentsOf: file) {
+        do {
             // Never overwrite a file the user is still fixing.
-            guard let existing = Settings.parse(data) else { return load() }
+            guard let existing = Settings.parse(try Data(contentsOf: file)) else { return load() }
             json = existing
+        } catch CocoaError.fileReadNoSuchFile {
+            // The first launch, or the user deleted it.
+        } catch {
+            return load()
         }
         // Merging keeps settings that this version does not know.
         json.merge(settings.json) { $1 }

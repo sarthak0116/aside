@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import os
 
 public enum ClaudeModel: String, CaseIterable, Identifiable {
     case sonnet, opus, haiku
@@ -351,18 +352,22 @@ public final class Chat: ObservableObject {
         guard let executable = findClaude() else { return }
         needsReminder = !turns.isEmpty
         startedAt = .now
-        process = try? ClaudeProcess(
-            executable: executable,
-            model: model,
-            hasAbilities: abilities != nil,
-            instructions: instructions,
-            onOutput: { [weak self] in
-                guard let self, $0 === process else { return }
-                restartWait()
-            },
-            onEvent: { [weak self] in self?.handle($1, from: $0) },
-            onExit: { [weak self] in self?.handleExit(of: $0) }
-        )
+        do {
+            process = try ClaudeProcess(
+                executable: executable,
+                model: model,
+                hasAbilities: abilities != nil,
+                instructions: instructions,
+                onOutput: { [weak self] in
+                    guard let self, $0 === process else { return }
+                    restartWait()
+                },
+                onEvent: { [weak self] in self?.handle($1, from: $0) },
+                onExit: { [weak self] in self?.handleExit(of: $0) }
+            )
+        } catch {
+            Logger.aside.error("Starting claude failed: \(error)")
+        }
     }
 
     /// Goes with each question, because `claude` starts long before it and has no clock.

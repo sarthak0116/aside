@@ -172,4 +172,20 @@ struct AbilityTests {
         try store.remove(store.abilities[0])
         #expect(AbilityStore(file: file).abilities.isEmpty)
     }
+
+    @Test func keepsAFileItCannotRead() throws {
+        let file = folder.appending(path: "abilities.json")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let unknown = Data(#"[{"name":"From a newer version"}]"#.utf8)
+        try unknown.write(to: file)
+        let store = AbilityStore(file: file)
+        #expect(try Data(contentsOf: file) == unknown)
+        try store.add(ability("1"))
+        try store.add(ability("2"))
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        #expect(files.count == 2)
+        #expect(try files.contains { try Data(contentsOf: $0) == unknown })
+        #expect(AbilityStore(file: file).abilities.map(\.code) == ["2"])
+    }
 }
