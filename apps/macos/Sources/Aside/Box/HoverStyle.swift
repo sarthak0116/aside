@@ -22,7 +22,8 @@ private struct HoverLabel: View {
     var body: some View {
         configuration.label
             .overlay {
-                Capsule().fill(.primary.opacity(hover.isOn && lightsUp ? 0.1 : 0))
+                // Not `.primary`, which would be paler on a pale button.
+                Capsule().fill(Color.primary.opacity(hover.isOn && lightsUp ? 0.1 : 0))
                     .padding(.horizontal, -outset)
                     .allowsHitTesting(false)
             }

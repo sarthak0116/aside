@@ -106,12 +106,17 @@ struct TurnView: View {
                     .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
                     // Lines the first symbol up with the text.
                     .padding(.leading, -6)
+                    // Paler and further away than a paragraph, so the buttons do not look like part of the answer.
+                    .padding(.top, 6)
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .transition(.appearing)
             } else if isFinished, isLast, turn.problem == nil {
                 // The answer is only a drawing, which has its own buttons, or was stopped before its first word.
                 IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
                     .padding(.vertical, -6)
                     .padding(.leading, -6)
+                    .padding(.top, 6)
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .transition(.appearing)
             }
             if let problem = turn.problem {
