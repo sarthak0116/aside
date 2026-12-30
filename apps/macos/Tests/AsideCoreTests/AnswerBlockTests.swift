@@ -15,6 +15,26 @@ struct AnswerBlockTests {
         #expect(AnswerBlock.parse("```\nls") == [.code(language: "", "ls")])
     }
 
+    @Test func findsARewrite() {
+        #expect(AnswerBlock.parse("Shorter:\n`````rewrite\nHi Sam\n\n- one\n`````") == [.text("Shorter:"), .rewrite("Hi Sam\n\n- one", isComplete: true)])
+        #expect(AnswerBlock.parse("`````rewrite\nHi") == [.rewrite("Hi", isComplete: false)])
+        #expect(AnswerBlock.rewrite(in: "`````rewrite\nHi\n`````")?.text == "Hi")
+        #expect(AnswerBlock.rewrite(in: "```\nHi\n```") == nil)
+        #expect(AnswerBlock.plainText("`````rewrite\nHi *Sam*\n`````") == "Hi *Sam*")
+    }
+
+    /// The selected text can have code blocks of its own.
+    @Test func aRewriteKeepsTheCodeBlocksInIt() {
+        let text = "Run:\n\n```sh\nls\n```\n\nDone."
+        #expect(AnswerBlock.parse("`````rewrite\n\(text)\n`````") == [.rewrite(text, isComplete: true)])
+    }
+
+    /// The end of the block is not certain, and the rest of the text would be missing.
+    @Test(arguments: ["```", "`````"]) func aRewriteThatMayBeCutIsNotComplete(fence: String) {
+        let answer = "\(fence)rewrite\nRun:\n\(fence)sh\nls\n\(fence)\nDone.\n\(fence)"
+        #expect(AnswerBlock.parse(answer).first == .rewrite("Run:\n\(fence)sh\nls", isComplete: false))
+    }
+
     @Test func returnsNothingForEmptyText() {
         #expect(AnswerBlock.parse("").isEmpty)
     }

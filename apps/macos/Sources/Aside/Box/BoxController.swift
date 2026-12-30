@@ -9,7 +9,7 @@ final class BoxController {
     let menu: ModelMenu
     private let voice: Voice
     private let chat: Chat
-    private let state = BoxState()
+    private let state: BoxState
     private let typewriter = Typewriter()
     private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
     private(set) lazy var peel = PeelController(state: state, chat: chat) { [weak self] in
@@ -17,6 +17,8 @@ final class BoxController {
         self?.show()
     }
     let panel: BoxPanel
+    /// Says what to do after Swap In, when the box is gone.
+    let note = TipPanel()
     private let announcer: Announcer
     private var heights: AnyCancellable?
     private var edits: AnyCancellable?
@@ -34,8 +36,9 @@ final class BoxController {
     /// The box when the user started to resize it.
     private var resizeStart: NSRect?
 
-    init(chat: Chat, voice: Voice = Voice()) {
+    init(chat: Chat, voice: Voice = Voice(), state: BoxState = BoxState()) {
         self.chat = chat
+        self.state = state
         self.voice = voice
         menu = ModelMenu(chat: chat)
         let hostingView = NSHostingView(rootView: BoxView(
@@ -77,6 +80,8 @@ final class BoxController {
         panel.onPage = { [state] in state.reader.page(by: $0) }
         panel.onSubmit = { [chat, state] in state.submit(to: chat) }
         panel.onEdit = { [weak self] in self?.editLastQuestion() ?? false }
+        panel.onSwapIn = { [weak self] in self?.swapInLastRewrite() ?? false }
+        state.onSwapIn = { [weak self] in _ = self?.swapIn($0, at: $1, $2) }
         panel.onEscape = { [state] in state.cancelEdit() }
         state.onEdit = { [weak self] in _ = self?.editLastQuestion() }
         edits = chat.$turns.sink { [state] in state.follow($0) }
@@ -101,7 +106,7 @@ final class BoxController {
     }
 
     /// Every window that can show a part of the chat, or that the box is open.
-    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel] + peel.windows }
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel, note] + peel.windows }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
@@ -222,6 +227,11 @@ final class BoxController {
     func copyLastAnswer() {
         let finished = chat.isAnswering ? chat.turns.dropLast() : chat.turns[...]
         guard let turn = finished.last(where: { !$0.answer.isEmpty }) else { return }
+        if let rewrite = AnswerBlock.rewrite(in: turn.answer) {
+            let id = Rewrites.id(of: turn, at: rewrite.index)
+            state.copier.copy(state.rewrites.result(of: id, for: rewrite.text), id: id)
+            return
+        }
         guard let svg = AnswerBlock.onlyDrawing(in: turn.answer) else {
             state.copier.copy(answer: turn.answer, id: "\(turn.id)")
             return
@@ -236,12 +246,33 @@ final class BoxController {
         }
     }
 
+    /// For Cmd+Return, which also allows what Claude asks for and sends a draft. Both come first.
+    private func swapInLastRewrite() -> Bool {
+        guard !chat.isAnswering, state.draft.isEmpty, state.edit == nil, let turn = chat.turns.last,
+              let rewrite = AnswerBlock.rewrite(in: turn.answer), rewrite.isComplete else { return false }
+        return swapIn(turn, at: rewrite.index, rewrite.text)
+    }
+
+    /// Copies the new text and gives the keyboard back to the app with the selection. Pasting there takes no permission.
+    private func swapIn(_ turn: Turn, at index: Int, _ text: String) -> Bool {
+        let id = Rewrites.id(of: turn, at: index)
+        guard let whole = chat.swapIn(state.rewrites.result(of: id, for: text), for: turn) else { return false }
+        state.copier.copy(whole, id: id)
+        panel.announce("Copied. Press Command V to replace your selection.")
+        let box = panel.box
+        hide()
+        note.show(Tip(text: "Press ⌘V to replace your selection"), above: NSRect(x: box.midX, y: box.minY, width: 0, height: 0), in: box, glides: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [note] in note.orderOut(nil) }
+        return true
+    }
+
     private func follow(_ steps: [AnswerStep]) {
         self.steps.open(steps, at: panel.box)
         panel.orderOut(nil)
     }
 
     func show() {
+        note.orderOut(nil)
         chat.prepare()
         if let place = steps.place {
             panel.box.origin = place.origin
@@ -262,7 +293,7 @@ final class BoxController {
 
     /// Shows the box with the selected text above the input. Nothing is sent until the user asks something.
     func show(_ quote: Quote) {
-        chat.quote = quote
+        chat.select(quote)
         show()
     }
 

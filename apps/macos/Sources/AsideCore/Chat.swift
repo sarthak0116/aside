@@ -124,6 +124,34 @@ public final class Chat: ObservableObject {
         if process == nil { start() }
     }
 
+    /// Takes a new selection for the next question. The one before it is gone, so nothing can take its place any more.
+    public func select(_ quote: Quote) {
+        for index in turns.indices { turns[index].quote?.ends = nil }
+        for index in lastChat.indices { lastChat[index].quote?.ends = nil }
+        replaced?.quote?.ends = nil
+        self.quote = quote
+    }
+
+    /// The selected text that a turn is about, which can come from an earlier question.
+    public func original(of turn: Turn) -> Quote? { indexOfOriginal(of: turn).flatMap { turns[$0].quote } }
+
+    private func indexOfOriginal(of turn: Turn) -> Int? {
+        guard let index = turns.firstIndex(where: { $0.id == turn.id }) else { return nil }
+        return turns[...index].lastIndex { $0.quote != nil }
+    }
+
+    /// True if a rewrite in this answer can take the place of the selection without losing any text.
+    public func canSwapIn(_ turn: Turn) -> Bool {
+        !turn.wasStopped && turn.problem == nil && !(isAnswering && turn.id == turns.last?.id) && original(of: turn)?.ends != nil
+    }
+
+    /// What to paste over the selection, or nil if that is not safe. It works once, because afterwards nothing is selected.
+    public func swapIn(_ text: String, for turn: Turn) -> String? {
+        guard canSwapIn(turn), !text.isEmpty, let index = indexOfOriginal(of: turn), let ends = turns[index].quote?.ends else { return nil }
+        turns[index].quote?.ends = nil
+        return ends.before + text + ends.after
+    }
+
     /// Reads files and images one by one in the background, then attaches them to the next question.
     public func attach(_ sources: [Attachment.Source]) {
         unread += sources
