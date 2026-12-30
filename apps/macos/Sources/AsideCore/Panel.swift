@@ -132,7 +132,8 @@ public struct Panel: Decodable, Equatable {
             case "list": return .list(Array(try values.decode([Row].self, forKey: .rows).prefix(100)))
             case "chart":
                 let chart = try Chart(from: decoder)
-                return chart.points.isEmpty ? nil : .chart(chart)
+                // Swift Charts crashes when the distance between two values is not a number any more.
+                return chart.points.isEmpty || chart.points.contains { abs($0.value) > 1e300 } ? nil : .chart(chart)
             case "gauge": return .gauge(try Gauge(from: decoder))
             case "countdown":
                 guard let end = try? Date(try values.decode(String.self, forKey: .until), strategy: .iso8601) else { return nil }

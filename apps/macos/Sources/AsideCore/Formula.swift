@@ -52,7 +52,8 @@ extension Formula {
             switch bytes[index] {
             case backtick:
                 // Code can contain dollar signs and backslashes.
-                let ticks = line[index...].prefix { $0 == "`" }
+                // Counted in bytes, because with an accent after it, a backtick is another character.
+                let ticks = line[index..<(bytes[index...].firstIndex { $0 != backtick } ?? bytes.endIndex)]
                 index = ticks.endIndex
                 if !missing.contains(String(ticks)) {
                     if let end = line[index...].firstRange(of: ticks) {

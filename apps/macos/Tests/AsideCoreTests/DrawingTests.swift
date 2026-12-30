@@ -46,7 +46,7 @@ struct DrawingTests {
         #expect(image.width == 1600 && image.height == 800)
     }
 
-    @Test(arguments: ["", "viewBox=\"0 0 0 0\"", "viewBox=\"0 0 -5 nan\"", "viewBox=\"0 0 inf 5\"", "viewBox=\"0 0 5\""])
+    @Test(arguments: ["", "viewBox=\"0 0 0 0\"", "viewBox=\"0 0 -5 nan\"", "viewBox=\"0 0 inf 5\"", "viewBox=\"0 0 1e-310 1e-310\"", "viewBox=\"0 0 5\""])
     func needsASize(root: String) {
         #expect(Drawing(svg: svg(root: root)) == nil)
     }
@@ -61,6 +61,12 @@ struct DrawingTests {
     @Test func refusesTooMuchAndEntities() {
         #expect(Drawing(svg: svg(String(repeating: Self.square, count: 5000))) == nil)
         #expect(Drawing(svg: "<!DOCTYPE svg [<!ENTITY a \"b\">]>" + svg("<text>&a;</text>")) == nil)
+    }
+
+    /// Looking for the end of each of these would take minutes.
+    @Test(.timeLimit(.minutes(1))) func readsManyOpenTagsQuickly() {
+        #expect(Drawing(svg: String(repeating: "<svg ", count: 19_000)) == nil)
+        #expect(Drawing.title(of: String(repeating: "<title ", count: 14_000)) == nil)
     }
 
     @Test func givesNothingForBrokenDrawings() async {
