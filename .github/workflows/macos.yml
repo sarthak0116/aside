@@ -19,4 +19,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift build
-      - run: swift test
+      # The tests share one screen and one keyboard focus.
+      - run: swift test --no-parallel
