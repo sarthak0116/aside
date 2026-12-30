@@ -1,4 +1,6 @@
 import Foundation
+import LockCheck
+import os
 
 /// Runs the code of an ability in a locked `osascript`.
 ///
@@ -16,10 +18,12 @@ enum AbilityRun {
     ) async throws -> String {
         try ability.check()
         let (rules, values) = try lock(for: ability)
+        // The name of a service that does not exist. Only this run may look it up, which tells its processes from all others.
+        let mark = "io.github.sarthak0116.aside.run.\(UUID().uuidString)"
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/sandbox-exec")
         process.arguments = values.flatMap { ["-D", "\($0.key)=\($0.value)"] }
-            + ["-p", rules, "/usr/bin/osascript", "-l", "JavaScript", "-e", script(for: ability), "--", input]
+            + ["-D", "MARK=\(mark)", "-p", rules + "(allow mach-lookup (global-name (param \"MARK\")))", "/usr/bin/osascript", "-l", "JavaScript", "-e", script(for: ability), "--", input]
         process.currentDirectoryURL = URL(filePath: "/")
         // Aside's own environment can hold secrets.
         process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8", "HOME": NSHomeDirectory()]
@@ -28,28 +32,51 @@ enum AbilityRun {
         process.standardInput = replies
         process.standardError = errors
         signal(SIGPIPE, SIG_IGN)
+        // Reads all the time, because a full pipe would block the code.
+        let lastErrors = OSAllocatedUnfairLock(initialState: Data()), errorsEnded = DispatchSemaphore(value: 0)
+        errors.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                errorsEnded.signal()
+            } else {
+                lastErrors.withLock { $0 = Data(($0 + data).suffix(2000)) }
+            }
+        }
         try process.run()
         let id = process.processIdentifier
         // The code can start helpers, which are in the same process group. The group outlives its first process.
         let hasGroup = getpgid(id) == id
-        let kill = { if hasGroup || process.isRunning { _ = Darwin.kill(hasGroup ? -id : id, SIGKILL) } }
+        let kill = {
+            if hasGroup || process.isRunning { _ = Darwin.kill(hasGroup ? -id : id, SIGKILL) }
+            endHelpers(with: mark)
+        }
 
         return try await withTaskCancellationHandler {
             defer { kill() }
             var calls = 0
             var output = Data()
+            // Only the code's own time counts, not the time the user takes to answer.
+            var timeLeft = timeout
             while true {
-                // Only the code's own time counts, not the time the user takes to answer.
                 let start = Date.now
                 let timer = DispatchWorkItem(block: kill)
-                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeLeft, execute: timer)
                 let line = await read(from: requests.fileHandleForReading, into: &output)
                 timer.cancel()
+                timeLeft -= Date.now.timeIntervalSince(start)
                 try Task.checkCancellation()
                 guard let line else {
-                    if Date.now.timeIntervalSince(start) >= timeout { throw Refusal("It took longer than \(Int(timeout)) seconds.") }
-                    let message = String(decoding: errors.fileHandleForReading.availableData.suffix(2000), as: UTF8.self)
-                    throw Refusal("The code failed. \(message)")
+                    if timeLeft <= 0 { throw Refusal("It took longer than \(Int(timeout)) seconds.") }
+                    // Code that wrote too much still runs.
+                    kill()
+                    await withCheckedContinuation { next in
+                        DispatchQueue.global().async {
+                            _ = errorsEnded.wait(timeout: .now() + 0.5)
+                            next.resume()
+                        }
+                    }
+                    throw Refusal("The code failed. \(String(decoding: lastErrors.withLock { $0 }, as: UTF8.self))")
                 }
                 guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
                 if let result = message["result"] as? String {
@@ -66,6 +93,18 @@ enum AbilityRun {
                 try? replies.fileHandleForWriting.write(contentsOf: JSONSerialization.data(withJSONObject: reply) + Data("\n".utf8))
             }
         } onCancel: { kill() }
+    }
+
+    /// A helper can leave the process group, but not the lock.
+    private static func endHelpers(with mark: String) {
+        var ids = [pid_t](repeating: 0, count: 32_768)
+        // One can start another at the same moment, so look until there are none.
+        for _ in 0..<100 {
+            let count = proc_listallpids(&ids, Int32(ids.count * MemoryLayout<pid_t>.size))
+            let helpers = ids.prefix(Int(max(0, count))).filter { isLocked($0, mark) }
+            if helpers.isEmpty { return }
+            helpers.forEach { _ = Darwin.kill($0, SIGKILL) }
+        }
     }
 
     /// The next line, or nil at the end of the output.
