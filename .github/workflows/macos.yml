@@ -5,6 +5,9 @@ on:
     paths:
       - "apps/macos/**"
       - ".github/workflows/macos.yml"
+  # Two pull requests that pass alone can fail together.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -21,3 +24,5 @@ jobs:
       - run: swift build
       # The tests share one screen and one keyboard focus.
       - run: swift test --no-parallel
+      - run: scripts/build-app.sh
+      - run: codesign --verify --strict build/Aside.app
