@@ -10,8 +10,8 @@ public struct Redline: Equatable, Sendable {
 
     public private(set) var parts: [Part] = []
     public private(set) var changeCount = 0
-    /// True if so little is left of the old text that marks would only be in the way, for example in a translation.
-    public let isNew: Bool
+    /// True if the texts have so little in common that marks would only be in the way, for example in a translation.
+    public let isTooDifferent: Bool
 
     /// Takes up to a second for long texts that have little in common.
     public init(from old: String, to new: String) {
@@ -45,7 +45,14 @@ public struct Redline: Equatable, Sendable {
                 pieces.append(piece)
             }
         }
-        isNew = pieces.contains { $0.size > 0 } && pieces.reduce(0) { $0 + $1.after.count } * 4 < new.count
+        isTooDifferent = pieces.contains { $0.size > 0 } && pieces.reduce(0) { $0 + $1.after.count } * 4 < max(old.count, new.count)
+        // A space that both begin with has not changed.
+        for index in pieces.indices.dropFirst() {
+            let space = pieces[index].old.commonPrefix(with: pieces[index].new, options: .literal).prefix { $0 == " " }
+            pieces[index - 1].after += space
+            pieces[index].old.removeFirst(space.count)
+            pieces[index].new.removeFirst(space.count)
+        }
         for piece in pieces {
             if piece.size > 0 {
                 parts.append(.change(id: changeCount, old: piece.old, new: piece.new))

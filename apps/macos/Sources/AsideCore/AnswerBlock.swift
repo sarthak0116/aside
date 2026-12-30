@@ -89,9 +89,11 @@ public enum AnswerBlock: Equatable {
         return svg
     }
 
-    /// The last rewrite in an answer.
-    public static func rewrite(in markdown: String) -> (text: String, isComplete: Bool)? {
-        for case .rewrite(let text, let isComplete) in parse(markdown).reversed() { return (text, isComplete) }
+    /// The last rewrite in an answer, and which block it is.
+    public static func rewrite(in markdown: String) -> (index: Int, text: String, isComplete: Bool)? {
+        for case (let index, .rewrite(let text, let isComplete)) in parse(markdown).enumerated().reversed() {
+            return (index, text, isComplete)
+        }
         return nil
     }
 

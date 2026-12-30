@@ -14,7 +14,8 @@ final class BoxState: ObservableObject {
     /// The height the user gave the box, or 0 if it fits the chat.
     @Published var height: CGFloat = 0 { didSet { reader.maxHeight = maxConversationHeight } }
     let reader = ReadingPosition()
-    let copier = Copier()
+    let copier: Copier
+    let rewrites = Rewrites()
     let tips = Tips()
     let shownCode = ShownCode()
     /// How high the chat can get before it scrolls.
@@ -23,6 +24,8 @@ final class BoxState: ObservableObject {
     }
     var onFollow: ([AnswerStep]) -> Void = { _ in }
     var onPeel: (Peel, PanelState) -> Void = { _, _ in }
+    /// Gets the turn, the place of the rewrite in its answer, and the rewrite.
+    var onSwapIn: (Turn, Int, String) -> Void = { _, _, _ in }
     /// Goes up each time the box opens, so the input can take focus.
     @Published var openCount = 0
     var onAdd: () -> Void = {}
@@ -32,6 +35,8 @@ final class BoxState: ObservableObject {
     /// Where the text in the input starts, measured from the bottom left of the box, which does not move.
     var inputOrigin = CGPoint.zero
     @Published private(set) var flight = Flight()
+
+    init(copier: Copier = Copier()) { self.copier = copier }
 
     func submit(to chat: Chat, reduceMotion: Bool = Motion.isReduced) {
         guard !chat.isAnswering else { return }
@@ -184,6 +189,9 @@ struct BoxView: View {
                         onAnswer: { chat.answer($0, allow: $1) },
                         onAsk: chat.isAnswering ? nil : { chat.send($0, isFromButton: true) },
                         onPeel: state.onPeel,
+                        original: chat.original(of: turn),
+                        rewrites: state.rewrites,
+                        onSwapIn: chat.canSwapIn(turn) ? { state.onSwapIn(turn, $0, $1) } : nil,
                         isSlow: chat.isSlow && turn.id == chat.turns.last?.id,
                         textSize: state.textSize,
                         // Leaves room for the margins and for a list that is indented.

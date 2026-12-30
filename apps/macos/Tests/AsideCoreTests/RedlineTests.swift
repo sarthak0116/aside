@@ -19,6 +19,12 @@ struct RedlineTests {
         #expect(marks("same", "same") == "same")
     }
 
+    /// The space before a word is the same in both.
+    @Test func leavesSpacesOutOfTheMarks() {
+        #expect(marks("The build is broken since yesterday.", "The build has been broken since yesterday.") == "The build [is]{has been} broken since yesterday.")
+        #expect(marks("Look at it at some point. Thanks", "Look at it today? Thanks") == "Look at it [at some point.]{today?} Thanks")
+    }
+
     /// Many small marks next to each other cannot be read.
     @Test func joinsChangesThatHaveLittleBetweenThem() {
         #expect(marks("I would like to ask you", "Can we ask you") == "[I would like to]{Can we} ask you")
@@ -54,9 +60,10 @@ struct RedlineTests {
     }
 
     /// For example a translation. Everything would be marked, and nothing could be read.
-    @Test func knowsWhenTheTextIsNew() {
-        #expect(Redline(from: "Good morning Maria, how are you today?", to: "Guten Morgen Maria, wie geht es dir heute?").isNew)
-        #expect(!Redline(from: "The build is broken.", to: "The build is fixed.").isNew)
-        #expect(!Redline(from: "same", to: "same").isNew)
+    @Test func knowsWhenMarksWouldBeInTheWay() {
+        #expect(Redline(from: "Good morning Maria, how are you today?", to: "Guten Morgen Maria, wie geht es dir heute?").isTooDifferent)
+        #expect(Redline(from: String(repeating: "a long story ", count: 50), to: "a long story").isTooDifferent)
+        #expect(!Redline(from: "The build is broken.", to: "The build is fixed.").isTooDifferent)
+        #expect(!Redline(from: "same", to: "same").isTooDifferent)
     }
 }

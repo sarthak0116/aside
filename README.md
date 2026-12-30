@@ -43,7 +43,7 @@ open /Applications/Aside.app
 | Cmd+O | Add files |
 | Cmd+Shift+S | Take a screenshot to ask about |
 | Cmd+F | Search your chats |
-| Cmd+Return | Allow what Claude asks for |
+| Cmd+Return | Allow what Claude asks for, or swap in a rewrite |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
 | Page Up, Page Down | Scroll the chat |
@@ -67,6 +67,8 @@ Aside keeps your last 200 chats on this Mac, in `~/Library/Application Support/A
 ## Ask about selected text
 
 Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.
+
+Ask for a change, such as "make this friendlier", and Aside marks what is different: struck words are gone, underlined words are new. Click a change to take it back. Then press Swap In or Cmd+Return. The box closes, and Cmd+V in your app replaces the text that is still selected. The new text is plain, so bold and links in the original are lost. Swap In works once for each selection, and not for text over 20,000 characters, because Claude gets only the first part of it.
 
 To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
 

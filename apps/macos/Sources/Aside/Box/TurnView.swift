@@ -17,6 +17,11 @@ struct TurnView: View {
     /// Sends the question of a button in a panel. Nil while Claude is answering.
     let onAsk: ((String) -> Void)?
     let onPeel: (Peel, PanelState) -> Void
+    /// The selected text that this answer is about.
+    let original: Quote?
+    let rewrites: Rewrites
+    /// Nil if a rewrite cannot take the place of the selected text.
+    let onSwapIn: ((Int, String) -> Void)?
     let isSlow: Bool
     let textSize: Double
     let formulaWidth: Double
@@ -55,7 +60,7 @@ struct TurnView: View {
                 case .text(let text):
                     AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
                 // This may become a drawing, so do not show an empty code block first.
-                case .code(let language, "") where "svg".hasPrefix(language) || "panel".hasPrefix(language): EmptyView()
+                case .code(let language, "") where ["svg", "panel", "rewrite"].contains { $0.hasPrefix(language) }: EmptyView()
                 case .list(let items):
                     ListView(items: items, textSize: textSize, formulaWidth: formulaWidth)
                 case .table(let rows):
@@ -72,8 +77,12 @@ struct TurnView: View {
                     CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
                 case .math(let latex):
                     FormulaView(latex: latex, textSize: textSize)
-                case .rewrite(let text, _):
-                    Text(text)
+                case .rewrite(let text, let isComplete):
+                    RedlineView(
+                        text: text, original: original, isComplete: isComplete, isFinished: isFinished && answer == turn.answer,
+                        isLast: isLast, textSize: textSize, id: Rewrites.id(of: turn, at: index), rewrites: rewrites, copier: copier,
+                        onSwapIn: onSwapIn.map { swapIn in { swapIn(index, text) } }
+                    )
                 case .panel(let json, let isComplete):
                     PanelView(
                         json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk,
@@ -98,7 +107,7 @@ struct TurnView: View {
                     .followsFlight(flight)
                     .transition(.makingRoom)
             }
-            if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil {
+            if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil, AnswerBlock.rewrite(in: turn.answer) == nil {
                 CopyButton(label: "Copy Answer", keys: isLast ? "⇧⌘C" : "", id: "\(turn.id)", textSize: textSize, copier: copier) {
                     copier.copy(answer: turn.answer, id: "\(turn.id)")
                 }
@@ -113,7 +122,7 @@ struct TurnView: View {
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .transition(.appearing)
             } else if isFinished, isLast, turn.problem == nil {
-                // The answer is only a drawing, which has its own buttons, or was stopped before its first word.
+                // The answer is only a drawing or has a rewrite, which have their own buttons, or was stopped before its first word.
                 IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
                     .padding(.vertical, -6)
                     .padding(.leading, -6)

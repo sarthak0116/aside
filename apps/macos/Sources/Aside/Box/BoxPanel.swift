@@ -8,6 +8,8 @@ class BoxPanel: NSPanel {
     var onUse: () -> Void = {}
     /// Edits the last question. Returns false if there is none to edit.
     var onEdit: () -> Bool = { false }
+    /// Cmd+Return without text in the input. Returns false if there is nothing to swap in.
+    var onSwapIn: () -> Bool = { false }
     /// Returns true if Esc ended something in the box, so the box stays open.
     var onEscape: () -> Bool = { false }
     /// Gets keys and clicks first. Returns true if nothing else should get them.
@@ -177,6 +179,7 @@ class BoxPanel: NSPanel {
             if !onEscape() { orderOut(nil) }
             return true
         case returnKey, enterKey:
+            if event.modifierFlags.contains(.command), editor?.isEditable != true || editor?.string.isEmpty == true, onSwapIn() { return true }
             guard let editor, editor.isEditable else { return false }
             if event.modifierFlags.contains(.shift) {
                 editor.insertNewlineIgnoringFieldEditor(nil)
