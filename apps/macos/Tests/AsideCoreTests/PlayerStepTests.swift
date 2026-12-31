@@ -41,6 +41,25 @@ struct PlayerStepTests {
         #expect(step.grid?.cells.map(\.count) == Array(repeating: 20, count: 20))
     }
 
+    @Test func keepsTheNewestCalls() throws {
+        let step = try #require(read(#"{"calls":\#(Array(0..<70)),"queue":\#(Array(0..<70))}"#))
+        #expect(step.calls?.last == .number(69))
+        #expect(step.calls?.count == 60)
+        #expect(step.queue?.first == .number(0))
+    }
+
+    @Test func whatIsLeftOutStaysTheSame() throws {
+        let steps = try [#"{"line":1,"note":"a","vars":[{"name":"i","value":0}],"array":{"values":[1]},"stack":[2]}"#, #"{"line":2,"stack":[]}"#]
+            .map { try #require(read($0)) }
+        let last = try #require(PlayerStep.filled(steps).last)
+        #expect(last.array?.values == [.number(1)])
+        #expect(last.vars.map(\.name) == ["i"])
+        // An empty stack is not a missing one, and a note belongs to its step.
+        #expect(last.stack == [])
+        #expect(last.note == "")
+        #expect(last.line == 2)
+    }
+
     @Test func refusesWhatIsNoStep() {
         for json in ["", "[]", "7"] { #expect(read(json) == nil) }
         // One wrong part must not hide the others.

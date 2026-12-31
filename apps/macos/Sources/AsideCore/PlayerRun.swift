@@ -27,6 +27,8 @@ public struct PlayerSteps: Equatable {
     public let steps: [PlayerStep]
     /// True if the code had more steps than a player shows.
     public let isCut: Bool
+
+    public init(steps: [PlayerStep], isCut: Bool) { (self.steps, self.isCut) = (steps, isCut) }
 }
 
 /// Runs a script that Claude wrote for a player, without asking the user, so the lock allows nothing: no files except
@@ -164,10 +166,10 @@ public enum PlayerRun {
         const pointers = object => Object.entries(object ?? {}).filter(([, index]) => Number.isInteger(index)).map(([name, index]) => ({name, index}));
         const row = array => {
             if (array == null) return undefined;
-            const {values, compare, swap, done, dim, pivot, pointers: names} = Symbol.iterator in array ? {values: array} : array;
+            const {values, compare, swap, done, dim, pivot, look, pointers: names} = Symbol.iterator in array ? {values: array} : array;
             return {
                 values: list(values), compare: places(compare), swap: places(swap), done: places(done), dim: places(dim),
-                pivot: places(pivot), pointers: pointers(names),
+                pivot: places(pivot), pointers: pointers(names), look,
             };
         };
         const spots = value => {

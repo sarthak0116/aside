@@ -1,7 +1,8 @@
 import Foundation
 
-/// A small interface that Claude describes for one answer. Aside draws it with its own controls, so nothing in it can run
-/// code, load anything or do something the user does not see.
+/// A small interface that Claude describes for one answer. Aside draws it with its own controls, so nothing in it can load
+/// anything or do something the user does not see. Only a player can run code, in a lock without files, the internet or
+/// other apps.
 public struct Panel: Decodable, Equatable {
     public enum Item: Equatable {
         case text(String)
@@ -13,6 +14,7 @@ public struct Panel: Decodable, Equatable {
         case input(Input)
         case result(Result)
         case buttons([Button])
+        case player(Player)
     }
 
     public struct Tile: Decodable, Equatable {
@@ -140,6 +142,7 @@ public struct Panel: Decodable, Equatable {
             case "input": return .input(try Input(from: decoder))
             case "result": return .result(try Result(from: decoder))
             case "buttons": return .buttons(Array(try values.decode([Button].self, forKey: .buttons).prefix(8)))
+            case "player": return .player(try Player(from: decoder))
             default: return nil
             }
         }
@@ -160,6 +163,7 @@ public struct Panel: Decodable, Equatable {
             case .input(let input): ["\(input.label.text): \(PanelValues(self).text(of: input))"]
             case .result(let result): ["\(result.label.text): \(PanelValues(self).text(of: result))"]
             case .buttons: []
+            case .player(let player): player.runs.map(\.code)
             }
         }
         return ([title?.text].compactMap { $0 } + lines).joined(separator: "\n")
@@ -327,7 +331,7 @@ extension Panel {
         When the answer is something to look at or use, such as events, tasks, weather, battery, a timer, numbers to compare \
         or a calculation with inputs, make a small interface for exactly this task: one ```panel code block with JSON, \
         and at most one short sentence before it that does not repeat it. Aside draws it with native glass controls. \
-        Do not use it for explanations, writing, code or a single fact. \
+        Do not use it for explanations, writing, code or a single fact, except with a player. \
         The JSON is {"title", "symbol", "color", "items": […]}. Each item has a "type": \
         {"type":"tiles","tiles":[{"value","label","symbol","color"}]} for one to four key facts; \
         {"type":"list","rows":[{"title","detail","value","symbol","color","done","ask"}]}; \
@@ -342,6 +346,18 @@ extension Panel {
         A row with "done" is a tick box that the user can tick only in this view. For a real reminder, give the row an "ask", \
         such as "Mark Buy milk as done". After you start a timer, show its countdown. \
         "symbol" is an SF Symbols name. "color" is red, orange, yellow, green, mint, teal, blue, indigo, purple, pink or gray, \
-        used sparingly. Leave out fields you do not need. Keep texts short, because the box is narrow.
+        used sparingly. Leave out fields you do not need. Keep texts short, because the box is narrow. \
+        When the user asks how an algorithm, a loop, recursion or a data structure works, make a panel with a player, \
+        which runs code one step at a time: \(Player.example). \
+        Do not use a player for writing, fixing or reviewing code. \
+        "code" is short, at most 15 lines, in the language the user uses, else Python. "script" is the same algorithm in JavaScript, \
+        with the same variables and the same results, also for division. It defines run(inputs, show) and can use nothing outside it. \
+        It must work for any values the user types, also for one. It calls show at each important step, 5 to 60 times. \
+        "line" is the line of "code" that runs, counted from 1. "note" is one short sentence in the user's language that says what \
+        happens and why. "vars" has the variables. Show the data as "array", with places in compare, swap, done, dim (not looked at) \
+        and pivot, and names in pointers, such as {lo, hi}; "look":"boxes" in array when the place matters more than the size, such as \
+        in a search; "calls" for recursion, such as ["f(3)","f(2)"], the newest last; "stack"; "queue"; \
+        or "grid" with cells, at and done as [row, column]. Show only the parts that the algorithm has. \
+        An input is a number, a text, or a list of numbers or texts. Write only one or two sentences besides the panel.
         """
 }

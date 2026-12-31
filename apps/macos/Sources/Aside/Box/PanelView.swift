@@ -33,9 +33,18 @@ final class PanelState: ObservableObject {
     @Published var values: PanelValues
     /// The boxes the user has ticked or cleared, by the place of the item and the row.
     @Published var ticks: [[Int]: Bool] = [:]
+    private var players: [Int: PlayerState] = [:]
+
     init(_ panel: Panel) {
         self.panel = panel
         values = PanelValues(panel)
+    }
+
+    func player(_ player: Player, at place: Int) -> PlayerState {
+        if let state = players[place] { return state }
+        let state = PlayerState(player)
+        players[place] = state
+        return state
     }
 }
 
@@ -179,6 +188,7 @@ struct PanelContent: View {
                 }
             }
             .disabled(onAsk == nil)
+        case .player(let player): PlayerView(state: state.player(player, at: place), textSize: textSize).modifier(GlassPiece())
         }
     }
 
