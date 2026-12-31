@@ -20,12 +20,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift build
       # The tests share one screen and one keyboard focus.
-      - run: |
-          swift build --build-tests
-          swift test --skip-build --no-parallel & tests=$!
-          for i in $(seq 1 48); do sleep 5; kill -0 $tests 2>/dev/null || break; done
-          if kill -0 $tests 2>/dev/null; then
-            pid=$(pgrep -n swiftpm-testing); ps -axo pid,ppid,etime,stat,command | grep -v "/System\|/usr/libexec" | cut -c1-160 | tail -40
-            sample "$pid" 3 -mayDie -file stacks.txt >/dev/null; head -400 stacks.txt; kill $tests; exit 1
-          fi
-          wait $tests
+      - run: swift test --no-parallel
