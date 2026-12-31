@@ -16,6 +16,7 @@ final class BoxController {
         self?.chat.send($0, isFromButton: true)
         self?.show()
     }
+    private(set) lazy var lens = LensController(state: state) { [chat] in chat.model }
     let panel: BoxPanel
     /// Says what to do after Swap In, when the box is gone.
     let note = TipPanel()
@@ -106,7 +107,7 @@ final class BoxController {
     }
 
     /// Every window that can show a part of the chat, or that the box is open.
-    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel, note] + peel.windows }
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel, note] + lens.windows + peel.windows }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
@@ -313,6 +314,7 @@ final class BoxController {
         let menu = NSMenu()
         menu.addItem(withTitle: "Add Files…", action: #selector(chooseFiles), keyEquivalent: "o").target = self
         menu.addItem(withTitle: "Take Screenshot", action: #selector(takeScreenshot), keyEquivalent: "S").target = self
+        menu.addItem(withTitle: "Open a Lens", action: #selector(openLens), keyEquivalent: "l").target = self
         // Above the button, so the input stays visible. macOS moves it if the screen ends there.
         menu.popUp(positioning: nil, at: NSPoint(x: panel.box.minX + 10, y: panel.box.minY + 44 + menu.size.height), in: nil)
     }
@@ -332,6 +334,15 @@ final class BoxController {
             if let image = $0 { chat.attach([image]) }
             show()
         }
+    }
+
+    /// What the user has typed moves into the lens. The box would cover the page.
+    @objc func openLens() {
+        guard NSApp.modalWindow == nil else { return }
+        let question = panel.isVisible && state.edit == nil ? state.draft : ""
+        if !question.isEmpty { state.draft = "" }
+        lens.open(question: question)
+        hide()
     }
 
     @objc func chooseFiles() {

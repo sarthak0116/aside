@@ -42,6 +42,7 @@ open /Applications/Aside.app
 | Cmd+N | New chat |
 | Cmd+O | Add files |
 | Cmd+Shift+S | Take a screenshot to ask about |
+| Cmd+L | Lay a lens over the screen |
 | Cmd+F | Search your chats |
 | Cmd+Return | Allow what Claude asks for, or swap in a rewrite |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
@@ -79,6 +80,14 @@ Drag files onto the box, copy them and press Cmd+V, or choose them with the + bu
 To ask about something on the screen, press Cmd+Shift+S in the box, or choose Ask About a Screenshot from the menu bar icon. Then drag over a part of the screen, or press Space and click a window. The first time, macOS asks you to allow Aside to record the screen. Aside takes a picture only when you ask for one.
 
 Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac, unless you allow an ability to.
+
+## Lay a lens over anything
+
+A lens is a piece of glass that you give a question, such as "What's the catch?", and lay over a contract, an email or some code. Press Cmd+L in the box, or choose Open a Lens from the menu bar icon. Drag the bar to move the lens and its lower right corner to resize it, then press Return. Numbered marks appear on the page itself, with a note for each under the lens. You can click and scroll the page through the lens.
+
+Your Mac reads the text under the lens, and only that text goes to Claude, not the picture. Press the eye button to see exactly what Claude got. A lens looks only when you press Return. The marks go away when you scroll, click or type in another app, because they could then be in the wrong place. Press Return to look again.
+
+A lens needs the same permission as a screenshot. After an update of Aside, the first look can take about a minute, because macOS prepares its text recognition.
 
 ## Speak your question
 
