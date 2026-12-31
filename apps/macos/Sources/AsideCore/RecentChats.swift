@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import os
 
 /// Keeps the last chats on this Mac, one file for each chat. Use it from the main thread.
 ///
@@ -78,7 +79,9 @@ public final class RecentChats {
             // Only the user can open the folder, so the file is private even before its own permissions are set.
             try? manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let file = file(of: first.chatID)
-            try? (start + Data("\n".utf8) + rest).write(to: file, options: .atomic)
+            do { try (start + Data("\n".utf8) + rest).write(to: file, options: .atomic) } catch {
+                Logger.aside.error("Saving a chat failed: \(error)")
+            }
             try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
             for old in entries().dropFirst(countLimit) { try? manager.removeItem(at: self.file(of: old.id)) }
         }

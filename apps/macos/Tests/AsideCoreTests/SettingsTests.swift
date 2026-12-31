@@ -131,6 +131,19 @@ struct SettingsTests {
         #expect(store.settings.model == .sonnet)
     }
 
+    @Test func neverOverwritesAFileItCannotOpen() throws {
+        try write(#"{"instructions": "mine"}"#)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        let store = SettingsStore(file: file)
+        #expect(store.problem != nil)
+        store.update { $0.model = .haiku }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(try String(contentsOf: file, encoding: .utf8) == #"{"instructions": "mine"}"#)
+        store.load()
+        #expect(store.problem == nil)
+        #expect(store.settings.instructions == "mine")
+    }
+
     @Test func noticesABrokenFileWhenSaving() throws {
         let store = SettingsStore(file: file)
         try write("{")

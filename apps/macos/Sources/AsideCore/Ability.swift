@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import os
 
 /// Something Claude built so that it can see or change one thing on this Mac. The user has read what it can do and
 /// allowed it. `AbilityRun` enforces exactly this access, whatever the code tries.
@@ -158,12 +159,21 @@ public struct Ability: Codable, Equatable, Identifiable {
 public final class AbilityStore: ObservableObject {
     @Published public private(set) var abilities: [Ability] = []
     private let file: URL
+    /// True if the file is damaged or comes from a newer version of Aside. Saving then keeps it under another name.
+    private var isUnreadable = false
 
     public static var defaultFile: URL { .applicationSupportDirectory.appending(path: "Aside/abilities.json") }
 
     public init(file: URL = defaultFile) {
         self.file = file
-        if let data = try? Data(contentsOf: file) { abilities = (try? JSONDecoder().decode([Ability].self, from: data)) ?? [] }
+        do {
+            abilities = try JSONDecoder().decode([Ability].self, from: Data(contentsOf: file))
+        } catch CocoaError.fileReadNoSuchFile {
+            // Nothing was saved yet.
+        } catch {
+            isUnreadable = true
+            Logger.aside.error("Reading the abilities failed: \(error)")
+        }
     }
 
     public func ability(named name: String) -> Ability? { abilities.first { $0.id == name.lowercased() } }
@@ -179,6 +189,10 @@ public final class AbilityStore: ObservableObject {
 
     private func save(_ new: [Ability]) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if isUnreadable, FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.moveItem(at: file, to: file.deletingPathExtension().appendingPathExtension("\(UUID().uuidString).json"))
+            isUnreadable = false
+        }
         try JSONEncoder().encode(new).write(to: file, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         abilities = new
