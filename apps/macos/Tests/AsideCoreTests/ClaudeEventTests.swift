@@ -35,6 +35,8 @@ struct ClaudeEventTests {
         #expect(event(#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1798310400}}"#) == nil)
         #expect(event(#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1798310400}}"#)
             == .limitReached(resetsAt: Date(timeIntervalSince1970: 1_798_310_400)))
+        // The user pays for more than the plan has.
+        #expect(event(#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","isUsingOverage":true}}"#) == nil)
     }
 
     @Test func reportsOfflineAfterThreeFailedConnections() {
