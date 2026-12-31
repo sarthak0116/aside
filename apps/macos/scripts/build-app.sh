@@ -34,7 +34,13 @@ if [ ! -f "$keychain" ]; then
 fi
 security unlock-keychain -p "$(cat "$signing/password")" "$keychain"
 identity=$(security find-identity -p codesigning "$keychain" | awk '/Aside on this Mac/ { print $2; exit }')
-codesign --force --keychain "$keychain" --sign "$identity" "$app"
+# macOS 26 finds the certificate only if its keychain is in the search list, so it is there while signing.
+search=$(security list-keychains -d user | tr '\n' ' ')
+eval "security list-keychains -d user -s $search \"\$keychain\""
+status=0
+codesign --force --keychain "$keychain" --sign "$identity" "$app" || status=$?
+eval "security list-keychains -d user -s $search"
+[ "$status" = 0 ] || exit "$status"
 echo "Built $PWD/$app"
 
 if [ "${1:-}" = "--install" ]; then

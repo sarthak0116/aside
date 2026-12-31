@@ -82,7 +82,8 @@ struct BoxPanelTests {
     }
 
     /// The chat scrolls to its last question then, and the button must be drawn all the same.
-    @Test func moreButtonIsThereWhenALongChatOpens() async throws {
+    @Test(.enabled(if: CGDisplayIsAsleep(CGMainDisplayID()) == 0, "macOS draws nothing while the display is asleep."))
+    func moreButtonIsThereWhenALongChatOpens() async throws {
         let chat = Chat(findClaude: { nil })
         let controller = BoxController(chat: chat), panel = controller.panel
         panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
