@@ -117,9 +117,14 @@ public final class RecentChats {
     /// the same words can then mean something else.
     public func readQuestions(_ completion: @escaping (QuestionMemory) -> Void) {
         queue.async { [self] in
-            let questions = entries().flatMap { read($0.id) ?? [] }
-                .filter { !$0.answer.isEmpty && $0.problem == nil && !$0.wasStopped && $0.quote == nil && $0.attachments.isEmpty }
-                .map { AskedQuestion(chatID: $0.chatID, text: $0.question, date: $0.date) }
+            var questions: [AskedQuestion] = []
+            for entry in entries() {
+                for turn in read(entry.id) ?? [] {
+                    let isAnswered = !turn.answer.isEmpty && turn.problem == nil && !turn.wasStopped
+                    guard isAnswered, turn.quote == nil, turn.attachments.isEmpty else { continue }
+                    questions.append(AskedQuestion(chatID: turn.chatID, text: turn.question, date: turn.date))
+                }
+            }
             let memory = QuestionMemory(questions)
             DispatchQueue.main.async { completion(memory) }
         }
