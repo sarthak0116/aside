@@ -33,6 +33,10 @@ What an ability reads goes to Claude, like the text you type.
 - Use a website together with your calendar, reminders, apps or folders, because it could send them out.
 - Run for longer than 20 seconds.
 
+## Code that runs without a question
+
+When you ask how an algorithm works, Claude can show it as a player: code that runs one step at a time, with your own values. For that, Aside runs a small script that Claude wrote, without asking you. So the script is locked in more tightly than an ability. It cannot read or write files, use the internet, start programs, or reach other apps or your abilities. It ends after 3 seconds at the latest. What it writes goes only to the player and never to Claude. To read the script, press the { } button above the code.
+
 ## How it works
 
 The script runs in the macOS sandbox, which forbids everything except what you allowed. It has no network. For the calendar, reminders and websites it asks Aside, so the text you see before a change comes from Aside and not from the script. Aside cannot see what a script changes in an app or a folder, so it asks at each use instead.

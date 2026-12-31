@@ -16,12 +16,17 @@ final class BoxController {
         self?.chat.send($0, isFromButton: true)
         self?.show()
     }
+    private(set) lazy var lens = LensController(state: state) { [chat] in chat.model }
     let panel: BoxPanel
     /// Says what to do after Swap In, when the box is gone.
     let note = TipPanel()
     private let announcer: Announcer
     private var heights: AnyCancellable?
     private var edits: AnyCancellable?
+    private var drafts: AnyCancellable?
+    /// Reads the questions of the saved chats in the background.
+    var readQuestions: (@escaping (QuestionMemory) -> Void) -> Void = { _ in }
+    var onOpenChat: (UUID) -> Void = { _ in }
     private var glide = Glide()
     /// Runs only while the height glides.
     private var frames: CADisplayLink?
@@ -85,6 +90,12 @@ final class BoxController {
         panel.onEscape = { [state] in state.cancelEdit() }
         state.onEdit = { [weak self] in _ = self?.editLastQuestion() }
         edits = chat.$turns.sink { [state] in state.follow($0) }
+        drafts = state.$draft.combineLatest(state.$edit, chat.$turns.map(\.isEmpty), chat.$quote.combineLatest(chat.$attachments))
+            .sink { [state] draft, edit, isEmpty, context in
+                state.whispers.update(draft: draft, remembers: edit == nil && isEmpty && context.0 == nil && context.1.isEmpty)
+            }
+        panel.onWhisper = { [weak self] in self?.acceptWhisper() ?? false }
+        state.onWhisper = { [weak self] in _ = self?.acceptWhisper() }
         state.onFollow = { [weak self] in self?.follow($0) }
         state.onPeel = { [weak self] in self?.peel.handle($0, of: $1) }
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
@@ -106,7 +117,7 @@ final class BoxController {
     }
 
     /// Every window that can show a part of the chat, or that the box is open.
-    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel, note] + peel.windows }
+    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel, note] + lens.windows + peel.windows }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
@@ -266,6 +277,21 @@ final class BoxController {
         return true
     }
 
+    private func acceptWhisper() -> Bool {
+        switch state.whispers.whisper {
+        case .number(let number):
+            state.copier.copy(number.replacing(".", with: Locale.current.decimalSeparator ?? "."), id: WhisperView.copyID)
+        case .asked(let asked):
+            state.draft = ""
+            onOpenChat(asked.chatID)
+        case nil: return false
+        }
+        return true
+    }
+
+    /// Also after chats were deleted, so that nothing of them appears again.
+    func refreshQuestions() { readQuestions { [state] in state.whispers.use($0) } }
+
     private func follow(_ steps: [AnswerStep]) {
         self.steps.open(steps, at: panel.box)
         panel.orderOut(nil)
@@ -274,6 +300,7 @@ final class BoxController {
     func show() {
         note.orderOut(nil)
         chat.prepare()
+        refreshQuestions()
         if let place = steps.place {
             panel.box.origin = place.origin
             // Keeps a high box on the screen.
@@ -313,6 +340,7 @@ final class BoxController {
         let menu = NSMenu()
         menu.addItem(withTitle: "Add Files…", action: #selector(chooseFiles), keyEquivalent: "o").target = self
         menu.addItem(withTitle: "Take Screenshot", action: #selector(takeScreenshot), keyEquivalent: "S").target = self
+        menu.addItem(withTitle: "Open a Lens", action: #selector(openLens), keyEquivalent: "l").target = self
         // Above the button, so the input stays visible. macOS moves it if the screen ends there.
         menu.popUp(positioning: nil, at: NSPoint(x: panel.box.minX + 10, y: panel.box.minY + 44 + menu.size.height), in: nil)
     }
@@ -332,6 +360,15 @@ final class BoxController {
             if let image = $0 { chat.attach([image]) }
             show()
         }
+    }
+
+    /// What the user has typed moves into the lens. The box would cover the page.
+    @objc func openLens() {
+        guard NSApp.modalWindow == nil else { return }
+        let question = panel.isVisible && state.edit == nil ? state.draft : ""
+        if !question.isEmpty { state.draft = "" }
+        lens.open(question: question)
+        hide()
     }
 
     @objc func chooseFiles() {

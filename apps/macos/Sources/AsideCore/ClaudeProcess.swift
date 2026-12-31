@@ -12,9 +12,8 @@ final class ClaudeProcess {
 
     init(
         executable: URL,
-        model: ClaudeModel,
-        hasAbilities: Bool,
-        instructions: String,
+        arguments: [String],
+        hasAbilities: Bool = false,
         onOutput: @escaping (ClaudeProcess) -> Void,
         onEvent: @escaping (ClaudeProcess, ClaudeEvent) -> Void,
         onExit: @escaping (ClaudeProcess) -> Void
@@ -23,7 +22,7 @@ final class ClaudeProcess {
         signal(SIGPIPE, SIG_IGN)
 
         process.executableURL = executable
-        process.arguments = Self.arguments(model: model, hasAbilities: hasAbilities, instructions: instructions)
+        process.arguments = arguments
         process.currentDirectoryURL = try Self.workingFolder()
         var environment = ProcessInfo.processInfo.environment
         let folders = [executable.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin"]
@@ -77,27 +76,37 @@ final class ClaudeProcess {
             The user wrote this about themselves and about how you should answer. Follow it, but do not mention it:
             \(instructions)
             """]
-        return [
+        return arguments(model: model, systemPrompt: parts.filter { !$0.isEmpty }.joined(separator: "\n\n")) + [
+            // The web only: no file access and no commands. Abilities run in Aside, which asks the user first.
+            "--tools", "WebSearch,WebFetch",
+            // Aside decides which pages `claude` may open.
+            "--permission-prompt-tool", "stdio",
+            "--allowedTools", hasAbilities ? "WebSearch,\(AbilityTools.allowed)" : "WebSearch",
+        ] + (hasAbilities ? [
+            "--mcp-config", #"{"mcpServers":{"\#(AbilityTools.server)":{"type":"sdk","name":"\#(AbilityTools.server)"}}}"#,
+        ] : [])
+    }
+
+    /// Text on the screen can try to give orders, so a lens has no tools at all, not even the web.
+    static func lensArguments(model: ClaudeModel) -> [String] {
+        arguments(model: model, systemPrompt: LensReader.prompt) + ["--tools", ""]
+    }
+
+    private static func arguments(model: ClaudeModel, systemPrompt: String) -> [String] {
+        [
             "-p",
             "--input-format", "stream-json",
             "--output-format", "stream-json",
             "--verbose",
             "--include-partial-messages",
             "--model", model.rawValue,
-            // The web only: no file access and no commands. Abilities run in Aside, which asks the user first.
-            "--tools", "WebSearch,WebFetch",
-            // Aside decides which pages `claude` may open.
-            "--permission-prompt-tool", "stdio",
-            "--allowedTools", hasAbilities ? "WebSearch,\(AbilityTools.allowed)" : "WebSearch",
             // Skip the user's settings, hooks, plugins and MCP servers.
             "--setting-sources", "",
             "--strict-mcp-config",
             "--disable-slash-commands",
             "--no-session-persistence",
-            "--system-prompt", parts.filter { !$0.isEmpty }.joined(separator: "\n\n"),
-        ] + (hasAbilities ? [
-            "--mcp-config", #"{"mcpServers":{"\#(AbilityTools.server)":{"type":"sdk","name":"\#(AbilityTools.server)"}}}"#,
-        ] : [])
+            "--system-prompt", systemPrompt,
+        ]
     }
 
     private static var systemPrompt: String {

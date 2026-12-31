@@ -29,7 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.delegate = self
         statusItem.menu = menu
         chat.prepare()
+        ScreenReader.prepare()
         recentChats.follow(chat)
+        box.readQuestions = { [recentChats] in recentChats.readQuestions($0) }
+        box.onOpenChat = { [weak self] in self?.openChat($0) }
+        recentChats.onDelete = { [weak self] in self?.box.refreshQuestions() }
         NSApp.servicesProvider = SelectionService { [weak self] in self?.box.show($0) }
 
         settingsState.readStartsAtLogin = { SMAppService.mainApp.status == .enabled }
@@ -170,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func addFiles() { box.chooseFiles() }
     @objc private func takeScreenshot() { box.takeScreenshot() }
+    @objc private func openLens() { box.openLens() }
     @objc private func copyLastAnswer() { box.copyLastAnswer() }
 
     /// Keeps the standard name, so macOS can tell that reading the clipboard is part of a paste.
@@ -222,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             menu.addItem(withTitle: "Bring Back Last Chat", action: #selector(bringBackLastChat), keyEquivalent: "").target = self
         }
         menu.addItem(withTitle: "Ask About a Screenshot", action: #selector(takeScreenshot), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Open a Lens", action: #selector(openLens), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = makeRecentChatsMenu()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
@@ -259,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(withTitle: "Add Files…", action: #selector(addFiles), keyEquivalent: "o").target = self
         // The capital S means Cmd+Shift+S.
         menu.addItem(withTitle: "Take Screenshot", action: #selector(takeScreenshot), keyEquivalent: "S").target = self
+        menu.addItem(withTitle: "Open a Lens", action: #selector(openLens), keyEquivalent: "l").target = self
         menu.addItem(withTitle: "Search Chats…", action: #selector(searchChats), keyEquivalent: "f").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")

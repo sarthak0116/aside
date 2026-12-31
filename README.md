@@ -10,7 +10,7 @@ Aside runs the `claude` command-line tool in the background and shows the answer
 
 Formulas show as real math. Copy gives their LaTeX source.
 
-When a picture says more than text, Claude makes a small interface for the task: your day as a list, the weather with a chart, a loan calculator with sliders, a checklist or a countdown. Aside draws it with its own glass controls, so it cannot run code. A button in it sends the next question for you. Point at it to see which one.
+When a picture says more than text, Claude makes a small interface for the task: your day as a list, the weather with a chart, a loan calculator with sliders, a checklist or a countdown. Aside draws it with its own glass controls. When you ask how an algorithm works, you can watch its code run step by step and change the numbers. That code runs in a lock, without files, the internet or other apps. A button in it sends the next question for you. Point at it to see which one.
 
 ## Requirements
 
@@ -42,12 +42,14 @@ open /Applications/Aside.app
 | Cmd+N | New chat |
 | Cmd+O | Add files |
 | Cmd+Shift+S | Take a screenshot to ask about |
+| Cmd+L | Lay a lens over the screen |
 | Cmd+F | Search your chats |
 | Cmd+Return | Allow what Claude asks for, or swap in a rewrite |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
 | Page Up, Page Down | Scroll the chat |
 | Esc, Cmd+W | Hide the box, or cancel an edit |
+| Down Arrow | Copy the result or open the chat that Aside offers above the input |
 | Up Arrow in an empty box | Edit your last question and ask it again |
 
 You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.
@@ -64,6 +66,10 @@ When an answer is a list of steps, press the numbered list button to see one ste
 
 Aside keeps your last 200 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one of the newest from Recent Chats in the menu bar menu, or press Cmd+F to search all of them and to delete single ones. Clear Recent Chats in the menu deletes them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
 
+## Answers without a question
+
+Type a sum, such as `18% of 4200` or `3 * (4 + 5)`, and the result appears above the input. If you type a question that you have asked before, Aside offers that chat, with its date. Press Down Arrow or click the line to copy the result or open the chat. Return sends your question as always. Both happen on your Mac and use nothing of your limits.
+
 ## Ask about selected text
 
 Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.
@@ -79,6 +85,14 @@ Drag files onto the box, copy them and press Cmd+V, or choose them with the + bu
 To ask about something on the screen, press Cmd+Shift+S in the box, or choose Ask About a Screenshot from the menu bar icon. Then drag over a part of the screen, or press Space and click a window. The first time, macOS asks you to allow Aside to record the screen. Aside takes a picture only when you ask for one.
 
 Aside reads only the files you add. Claude receives their contents and cannot open any other file on your Mac, unless you allow an ability to.
+
+## Lay a lens over anything
+
+A lens is a piece of glass that you give a question, such as "What's the catch?", and lay over a contract, an email or some code. Press Cmd+L in the box, or choose Open a Lens from the menu bar icon. Drag the bar to move the lens and its lower right corner to resize it, then press Return. Numbered marks appear on the page itself, with a note for each under the lens. You can click and scroll the page through the lens.
+
+Your Mac reads the text under the lens, and only that text goes to Claude, not the picture. Press the eye button to see exactly what Claude got. A lens looks only when you press Return. The marks go away when you scroll, click or type in another app, because they could then be in the wrong place. Press Return to look again.
+
+A lens needs the same permission as a screenshot. After an update of Aside, the first look can take about a minute, because macOS prepares its text recognition.
 
 ## Speak your question
 

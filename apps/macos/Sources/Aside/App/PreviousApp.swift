@@ -13,7 +13,7 @@ enum PreviousApp {
 
     /// Call it when a dialog or the box has closed. It waits for the last window, which still needs the keyboard.
     static func giveBack() {
-        guard !NSApp.windows.contains(where: { $0.isVisible && ($0 is BoxPanel || $0 is NormalWindow) }) else { return }
+        guard !NSApp.windows.contains(where: { $0.isVisible && ($0 is BoxPanel || $0 is LensBarPanel || $0 is NormalWindow) }) else { return }
         if NSApp.isActive, let app {
             NSApp.yieldActivation(to: app)
             app.activate(from: .current)
