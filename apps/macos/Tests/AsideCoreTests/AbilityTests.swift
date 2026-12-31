@@ -106,24 +106,60 @@ struct AbilityTests {
         } == "late")
     }
 
+    private func isRunning(_ command: String) throws -> Bool {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/pgrep")
+        process.arguments = ["-x", "-f", command]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
+
     @Test func stoppingEndsTheCodeAndItsHelpers() async throws {
-        let mark = "31.\(Int.random(in: 100_000...999_999))"
-        let task = Task { try await run(shell("sleep \(mark)")) }
-        func isRunning() throws -> Bool {
-            let process = Process()
-            process.executableURL = URL(filePath: "/usr/bin/pgrep")
-            process.arguments = ["-x", "-f", "sleep \(mark)"]
-            process.standardOutput = FileHandle.nullDevice
-            try process.run()
-            process.waitUntilExit()
-            return process.terminationStatus == 0
-        }
-        for _ in 0..<100 where try !isRunning() { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(try isRunning())
+        let sleep = "sleep 31.\(Int.random(in: 100_000...999_999))"
+        let task = Task { try await run(shell(sleep)) }
+        for _ in 0..<100 where try !isRunning(sleep) { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try isRunning(sleep))
         task.cancel()
         _ = await task.result
         try await Task.sleep(for: .milliseconds(200))
-        #expect(try !isRunning())
+        #expect(try !isRunning(sleep))
+    }
+
+    /// It could use an app or a folder long after the user allowed one use.
+    @Test func noHelperOutlivesTheCode() async throws {
+        let sleep = "/bin/sleep 32.\(Int.random(in: 100_000...999_999))"
+        // In a session of its own, without its parent, and with nothing in its environment.
+        let leave = "perl -e 'use POSIX; if (!fork) { setsid; exec qw(/usr/bin/env -i \(sleep)) if !fork; exit } sleep 1' >/dev/null 2>&1"
+        var hasLeft = false
+        _ = try await run("\(shell(leave)) const inner = run; run = () => { inner(); return aside.reminders(); }") { _, _ in
+            hasLeft = try isRunning(sleep)
+            return "done"
+        }
+        #expect(hasLeft)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(try !isRunning(sleep))
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["x\\n", "x"])
+    func endsCodeThatNeverStopsWriting(text: String) async throws {
+        await #expect(throws: Refusal.self) {
+            try await run("""
+                function run() {
+                    const text = $('\(text)'.repeat(100000)).dataUsingEncoding(4);
+                    for (;;) $.NSFileHandle.fileHandleWithStandardOutput.writeData(text);
+                }
+                """, timeout: 3)
+        }
+    }
+
+    @Test func manyMessagesDoNotBlockTheCode() async throws {
+        #expect(try await run("function run() { for (let i = 0; i < 5000; i++) console.log('a message for nobody'); return 'done'; }") == "done")
+        do {
+            _ = try await run("ObjC.import('stdlib'); function run() { console.log('the reason'); $.exit(1); }")
+            Issue.record("It must fail.")
+        } catch { #expect(error.localizedDescription.contains("the reason")) }
     }
 
     @Test(arguments: [

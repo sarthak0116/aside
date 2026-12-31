@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         .executableTarget(name: "Aside", dependencies: ["AsideCore"]),
-        .target(name: "AsideCore"),
+        .target(name: "AsideCore", dependencies: ["LockCheck"]),
+        .target(name: "LockCheck"),
         .testTarget(name: "AsideTests", dependencies: ["Aside"]),
         .testTarget(name: "AsideCoreTests", dependencies: ["AsideCore"]),
     ],
