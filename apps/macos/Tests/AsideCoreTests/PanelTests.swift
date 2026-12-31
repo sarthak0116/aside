@@ -9,6 +9,7 @@ struct PanelTests {
                 {"type": "tiles", "tiles": [{"value": 17.5, "label": "Now"}]},
                 {"type": "list", "rows": [{"title": "Milk", "done": true}]},
                 {"type": "hologram"}, {"type": "chart", "points": []}, {"type": "gauge"}, 7,
+                {"type": "chart", "points": [{"label": "a", "value": 1.7e308}, {"label": "b", "value": -1.7e308}]},
                 {"type": "countdown", "until": "2026-12-29T16:30:00+05:30"},
                 {"type": "buttons", "buttons": [{"title": "Next", "ask": "Next day"}]}
             ]}

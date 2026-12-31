@@ -73,6 +73,13 @@ struct FormulaTests {
         #expect(Formula.ranges(in: text).openStart == nil)
     }
 
+    /// With an accent or a joiner after it, a backtick is another character.
+    @Test(.timeLimit(.minutes(1)), arguments: ["The accent `\u{301}` is $x$", "A joiner: `\u{200D}`", "`\u{301}", "```\u{FE0F}"])
+    func survivesBackticksThatAreNoCharacter(text: String) {
+        #expect(Formula.find(in: text[...]).matches.count == (text.contains("$") ? 1 : 0))
+        #expect(!AnswerBlock.plainText(text).isEmpty)
+    }
+
     @Test func survivesHostileText() {
         for piece in ["$", "\\(", "\\[", "$$\n", "`", "$a ", "\\", "\\(\n", "$1$"] {
             let text = String(repeating: piece, count: 20_000)

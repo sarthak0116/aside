@@ -15,9 +15,10 @@ public struct Drawing {
     /// Returns nil if the SVG has no usable size, is too long or defines its own entities, which can grow without end.
     public init?(svg: String) {
         guard svg.utf8.count <= Self.maximumLength, !svg.contains("<!ENTITY"),
-              let root = svg.firstMatch(of: #/<svg\b[^>]*>/#),
+              let root = svg.firstMatch(of: #/<svg\b[^<>]*>/#),
               let box = Self.box(of: String(root.output)) else { return nil }
         let scale = Self.longestSide / max(box.width, box.height)
+        guard scale.isFinite else { return nil }
         width = max(1, Int(box.width * scale))
         height = max(1, Int(box.height * scale))
 
@@ -37,7 +38,7 @@ public struct Drawing {
     }
 
     public static func title(of svg: String) -> String? {
-        guard let match = svg.firstMatch(of: #/<title[^>]*>([^<]+)</title>/#) else { return nil }
+        guard let match = svg.firstMatch(of: #/<title[^<>]*>([^<]+)</title>/#) else { return nil }
         var title = match.1.trimmingCharacters(in: .whitespacesAndNewlines)
         // "&amp;" is last, so "&amp;lt;" becomes "&lt;".
         for (code, character) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"), ("&#39;", "'"), ("&amp;", "&")] {
