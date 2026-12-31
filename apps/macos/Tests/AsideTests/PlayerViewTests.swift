@@ -23,6 +23,10 @@ struct PlayerViewTests {
         return (panel, state)
     }
 
+    private func field(in view: NSView) -> NSTextField? {
+        view as? NSTextField ?? view.subviews.lazy.compactMap(field).first
+    }
+
     private func click(_ panel: NSPanel, fromTop y: CGFloat) throws {
         let content = try #require(panel.contentView)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
@@ -46,8 +50,8 @@ struct PlayerViewTests {
         defer { panel.orderOut(nil) }
         let right = NSRightArrowFunctionKey, left = NSLeftArrowFunctionKey
         // In the field, the arrow keys move the cursor.
-        try click(panel, fromTop: 12 + GlassPanel.room)
-        try await Task.sleep(for: .milliseconds(100))
+        // Not with a click, because a text field can wait forever for the end of one that a test sends.
+        panel.makeFirstResponder(try #require(panel.contentView.flatMap(field)))
         #expect(panel.firstResponder is NSTextView)
         try press(right, 124, in: panel)
         #expect(state.index == 0)
