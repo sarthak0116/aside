@@ -23,6 +23,10 @@ final class BoxController {
     private let announcer: Announcer
     private var heights: AnyCancellable?
     private var edits: AnyCancellable?
+    private var drafts: AnyCancellable?
+    /// Reads the questions of the saved chats in the background.
+    var readQuestions: (@escaping (QuestionMemory) -> Void) -> Void = { _ in }
+    var onOpenChat: (UUID) -> Void = { _ in }
     private var glide = Glide()
     /// Runs only while the height glides.
     private var frames: CADisplayLink?
@@ -86,6 +90,12 @@ final class BoxController {
         panel.onEscape = { [state] in state.cancelEdit() }
         state.onEdit = { [weak self] in _ = self?.editLastQuestion() }
         edits = chat.$turns.sink { [state] in state.follow($0) }
+        drafts = state.$draft.combineLatest(state.$edit, chat.$turns.map(\.isEmpty), chat.$quote.combineLatest(chat.$attachments))
+            .sink { [state] draft, edit, isEmpty, context in
+                state.whispers.update(draft: draft, remembers: edit == nil && isEmpty && context.0 == nil && context.1.isEmpty)
+            }
+        panel.onWhisper = { [weak self] in self?.acceptWhisper() ?? false }
+        state.onWhisper = { [weak self] in _ = self?.acceptWhisper() }
         state.onFollow = { [weak self] in self?.follow($0) }
         state.onPeel = { [weak self] in self?.peel.handle($0, of: $1) }
         // Not through the view's onChange, because SwiftUI drops changes when several come in one frame.
@@ -267,6 +277,21 @@ final class BoxController {
         return true
     }
 
+    private func acceptWhisper() -> Bool {
+        switch state.whispers.whisper {
+        case .number(let number):
+            state.copier.copy(number.replacing(".", with: Locale.current.decimalSeparator ?? "."), id: WhisperView.copyID)
+        case .asked(let asked):
+            state.draft = ""
+            onOpenChat(asked.chatID)
+        case nil: return false
+        }
+        return true
+    }
+
+    /// Also after chats were deleted, so that nothing of them appears again.
+    func refreshQuestions() { readQuestions { [state] in state.whispers.use($0) } }
+
     private func follow(_ steps: [AnswerStep]) {
         self.steps.open(steps, at: panel.box)
         panel.orderOut(nil)
@@ -275,6 +300,7 @@ final class BoxController {
     func show() {
         note.orderOut(nil)
         chat.prepare()
+        refreshQuestions()
         if let place = steps.place {
             panel.box.origin = place.origin
             // Keeps a high box on the screen.

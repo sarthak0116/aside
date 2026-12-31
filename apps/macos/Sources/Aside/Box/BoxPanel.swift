@@ -8,6 +8,8 @@ class BoxPanel: NSPanel {
     var onUse: () -> Void = {}
     /// Edits the last question. Returns false if there is none to edit.
     var onEdit: () -> Bool = { false }
+    /// Down Arrow at the end of the input. Returns false if there is no whisper to accept.
+    var onWhisper: () -> Bool = { false }
     /// Cmd+Return without text in the input. Returns false if there is nothing to swap in.
     var onSwapIn: () -> Bool = { false }
     /// Returns true if Esc ended something in the box, so the box stays open.
@@ -172,7 +174,7 @@ class BoxPanel: NSPanel {
             waitForHold(event)
         }
 
-        let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53, upArrow: UInt16 = 126
+        let returnKey: UInt16 = 36, enterKey: UInt16 = 76, escapeKey: UInt16 = 53, upArrow: UInt16 = 126, downArrow: UInt16 = 125
         let pageUp: UInt16 = 116, pageDown: UInt16 = 121
         switch event.keyCode {
         case escapeKey:
@@ -191,6 +193,9 @@ class BoxPanel: NSPanel {
         case upArrow:
             guard let editor, Self.startsEdit(in: editor, modifiers: event.modifierFlags) else { return false }
             return onEdit()
+        case downArrow:
+            guard let editor, Self.isAtEnd(of: editor, modifiers: event.modifierFlags) else { return false }
+            return onWhisper()
         case pageUp, pageDown:
             onPage(event.keyCode == pageUp ? -1 : 1)
             return true
@@ -241,6 +246,12 @@ class BoxPanel: NSPanel {
         contentView?.layoutSubtreeIfNeeded()
         // SwiftUI selects the whole draft, which the next key would replace.
         (firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
+    }
+
+    /// Anywhere else in the text, the key moves the cursor.
+    static func isAtEnd(of editor: NSTextView, modifiers: NSEvent.ModifierFlags) -> Bool {
+        editor.isEditable && editor.selectedRange() == NSRange(location: editor.string.utf16.count, length: 0)
+            && modifiers.isDisjoint(with: [.command, .option, .control, .shift])
     }
 
     /// Only in an empty input, because in text the key moves the cursor.

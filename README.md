@@ -49,6 +49,7 @@ open /Applications/Aside.app
 | Cmd+comma | Settings |
 | Page Up, Page Down | Scroll the chat |
 | Esc, Cmd+W | Hide the box, or cancel an edit |
+| Down Arrow | Copy the result or open the chat that Aside offers above the input |
 | Up Arrow in an empty box | Edit your last question and ask it again |
 
 You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.
@@ -64,6 +65,10 @@ When an answer is a list of steps, press the numbered list button to see one ste
 ## Recent chats
 
 Aside keeps your last 200 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one of the newest from Recent Chats in the menu bar menu, or press Cmd+F to search all of them and to delete single ones. Clear Recent Chats in the menu deletes them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
+
+## Answers without a question
+
+Type a sum, such as `18% of 4200` or `3 * (4 + 5)`, and the result appears above the input. If you type a question that you have asked before, Aside offers that chat, with its date. Press Down Arrow or click the line to copy the result or open the chat. Return sends your question as always. Both happen on your Mac and use nothing of your limits.
 
 ## Ask about selected text
 

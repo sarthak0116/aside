@@ -41,6 +41,8 @@ public final class RecentChats {
 
     /// When false, nothing new is saved. Chats that are already saved stay.
     public var isOn = true
+    /// Chats were deleted.
+    public var onDelete: () -> Void = {}
     private let folder: URL
     private let countLimit: Int
     /// Runs one task at a time, so a newer save always lands last and reading sees every save before it.
@@ -111,13 +113,32 @@ public final class RecentChats {
         }
     }
 
+    /// Reads the answered questions of all saved chats in the background. Not those about a file or a selection, because
+    /// the same words can then mean something else.
+    public func readQuestions(_ completion: @escaping (QuestionMemory) -> Void) {
+        queue.async { [self] in
+            var questions: [AskedQuestion] = []
+            for entry in entries() {
+                for turn in read(entry.id) ?? [] {
+                    let isAnswered = !turn.answer.isEmpty && turn.problem == nil && !turn.wasStopped
+                    guard isAnswered, turn.quote == nil, turn.attachments.isEmpty else { continue }
+                    questions.append(AskedQuestion(chatID: turn.chatID, text: turn.question, date: turn.date))
+                }
+            }
+            let memory = QuestionMemory(questions)
+            DispatchQueue.main.async { completion(memory) }
+        }
+    }
+
     public func delete(_ id: UUID) {
         queue.sync { try? FileManager.default.removeItem(at: file(of: id)) }
+        onDelete()
     }
 
     /// Deletes all saved chats, also those that cannot be read.
     public func clear() {
         queue.sync { try? FileManager.default.removeItem(at: folder) }
+        onDelete()
     }
 
     /// Waits until everything is on the disk.
