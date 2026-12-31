@@ -20,6 +20,27 @@ struct RecentChatsTests {
         try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
     }
 
+    @Test func remembersOnlyAnsweredQuestionsThatStandAlone() async {
+        var quoted = turn("explain this function", chat: UUID())
+        quoted.quote = Quote("a")
+        var stopped = turn("why is the sky blue", chat: UUID())
+        stopped.wasStopped = true
+        let good = UUID()
+        for turns in [[quoted], [stopped], [turn("hello there", chat: good), turn("what is a monad", chat: good)]] { recent.save(turns) }
+        func memory() async -> QuestionMemory { await withCheckedContinuation { next in recent.readQuestions { next.resume(returning: $0) } } }
+        let first = await memory()
+        #expect(first.match("what is a monad")?.chatID == good)
+        #expect(first.match("explain this function") == nil)
+        #expect(first.match("why is the sky blue") == nil)
+        var deletions = 0
+        recent.onDelete = { deletions += 1 }
+        recent.delete(good)
+        #expect(deletions == 1)
+        #expect(await memory().match("what is a monad") == nil)
+        recent.clear()
+        #expect(deletions == 2)
+    }
+
     @Test func bringsBackEverythingButFiles() throws {
         let id = UUID()
         let image = try Attachment(.image(AttachedImageTests.source(width: 4, height: 4)))

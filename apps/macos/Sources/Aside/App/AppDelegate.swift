@@ -31,6 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         chat.prepare()
         ScreenReader.prepare()
         recentChats.follow(chat)
+        box.readQuestions = { [recentChats] in recentChats.readQuestions($0) }
+        box.onOpenChat = { [weak self] in self?.openChat($0) }
+        recentChats.onDelete = { [weak self] in self?.box.refreshQuestions() }
         NSApp.servicesProvider = SelectionService { [weak self] in self?.box.show($0) }
 
         settingsState.readStartsAtLogin = { SMAppService.mainApp.status == .enabled }

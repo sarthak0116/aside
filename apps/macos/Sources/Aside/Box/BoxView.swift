@@ -16,6 +16,9 @@ final class BoxState: ObservableObject {
     let reader = ReadingPosition()
     let copier: Copier
     let rewrites = Rewrites()
+    let whispers = Whispers()
+    /// Copies the result or opens the old chat.
+    var onWhisper: () -> Void = {}
     let tips = Tips()
     let shownCode = ShownCode()
     /// How high the chat can get before it scrolls.
@@ -130,6 +133,7 @@ struct BoxView: View {
                 if state.edit != nil {
                     QuestionEditView(textSize: state.textSize) { state.cancelEdit() }
                 }
+                WhisperView(whispers: state.whispers, copier: state.copier, textSize: state.textSize) { state.onWhisper() }
                 composer
             }
             .fixedSize(horizontal: false, vertical: true)
