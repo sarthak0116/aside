@@ -353,9 +353,8 @@ public final class Chat: ObservableObject {
         startedAt = .now
         process = try? ClaudeProcess(
             executable: executable,
-            model: model,
+            arguments: ClaudeProcess.arguments(model: model, hasAbilities: abilities != nil, instructions: instructions),
             hasAbilities: abilities != nil,
-            instructions: instructions,
             onOutput: { [weak self] in
                 guard let self, $0 === process else { return }
                 restartWait()
