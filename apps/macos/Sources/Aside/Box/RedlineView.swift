@@ -60,7 +60,15 @@ struct RedlineView: View {
                 HStack(spacing: 4) {
                     VStack(alignment: .leading, spacing: 2) {
                         if let redline {
-                            Text(redline.isTooDifferent ? "Too different to show the changes" : Self.summary(changeCount: redline.changeCount, takenBack: takenBack.count))
+                            if redline.isTooDifferent {
+                                Text("Too different to show the changes")
+                            } else {
+                                // It can wrap, and the buttons would move with its height.
+                                SteadyText(
+                                    text: Self.summary(changeCount: redline.changeCount, takenBack: takenBack.count),
+                                    widest: [Self.summary(changeCount: redline.changeCount, takenBack: 0)]
+                                )
+                            }
                         }
                         // Pasted over the selection, it would delete the rest.
                         if original?.isShortened == true { Text("This is only the first part of your text.") }

@@ -116,6 +116,7 @@ struct LensFoot: View {
             HStack(spacing: 6) {
                 Text(lens.status)
                     .font(.system(size: box.textSize - 2, weight: .medium))
+                    .monospacedDigit()
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

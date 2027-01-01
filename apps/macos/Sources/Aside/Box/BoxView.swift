@@ -342,7 +342,7 @@ struct BoxView: View {
         let name = chat.name(of: chat.model)
         return Button(action: menu.toggle) {
             HStack(spacing: 4) {
-                Text(name)
+                SteadyText(text: name, widest: ClaudeModel.allCases.map(chat.name), alignment: .trailing)
                     .font(.system(size: 12, weight: .medium))
                     .contentTransition(.numericText())
                 Image(systemName: "chevron.down")

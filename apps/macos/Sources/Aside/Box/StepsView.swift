@@ -44,8 +44,8 @@ struct StepsView: View {
     }
 
     @ViewBuilder private func row(for step: AnswerStep) -> some View {
-        Text("\(steps.index + 1) of \(steps.steps.count)")
-            .font(.system(size: box.textSize - 2, weight: .medium).monospacedDigit())
+        SteadyText(text: "\(steps.index + 1) of \(steps.steps.count)", widest: ["\(steps.steps.count) of \(steps.steps.count)"], alignment: .trailing)
+            .font(.system(size: box.textSize - 2, weight: .medium))
             .fixedSize()
         Text(Self.format(step.fullText), textSize: box.textSize, maximumWidth: box.width - 320)
             .font(.system(size: box.textSize))
@@ -54,17 +54,20 @@ struct StepsView: View {
             .help(AnswerBlock.plainText(step.markdown))
         if let code = step.code {
             let id = "step-\(steps.index)"
-            textButton(copier.copiedID == id ? "Copied" : "Copy Code") { copier.copy(code, id: id) }
+            textButton(copier.copiedID == id ? "Copied" : "Copy Code", widest: "Copy Code") { copier.copy(code, id: id) }
                 .help("Copy the code in this step")
         }
         HStack(spacing: 2) {
             iconButton("chevron.left", "Previous Step") { steps.move(by: -1) }
                 .disabled(steps.index == 0)
                 .opacity(steps.index == 0 ? 0.3 : 1)
-            if steps.isLast {
-                textButton("Done", action: onClose)
-            } else {
-                iconButton("chevron.right", "Next Step") { steps.move(by: 1) }
+            ZStack {
+                textButton("Done") {}.hidden()
+                if steps.isLast {
+                    textButton("Done", action: onClose)
+                } else {
+                    iconButton("chevron.right", "Next Step") { steps.move(by: 1) }
+                }
             }
             iconButton("xmark", "Back to the Chat", action: onClose)
         }
@@ -82,9 +85,9 @@ struct StepsView: View {
         .accessibilityLabel(label)
     }
 
-    private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
+    private func textButton(_ title: String, widest: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            SteadyText(text: title, widest: [widest ?? title], alignment: .center)
                 .font(.system(size: box.textSize - 2, weight: .medium))
                 .frame(minHeight: 26)
                 .contentShape(.rect)

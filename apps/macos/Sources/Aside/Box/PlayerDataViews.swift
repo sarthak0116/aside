@@ -96,6 +96,7 @@ private struct PlayerPile: View {
             .animation(Motion.isReduced ? nil : Motion.fading, value: values)
             Text(hidden > 0 ? "\(title), \(hidden) more below" : values.isEmpty ? "\(title), empty" : title)
                 .font(.system(size: textSize - 2, weight: .medium))
+                .monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
