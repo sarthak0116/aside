@@ -103,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Cmd+comma also works while a dialog is open.
         guard NSApp.modalWindow == nil else { return }
         settingsWindow.open()
+        // It would cover the window, and the user has moved on.
+        box.tour.close()
         // The box floats over normal windows. If it does not cover this one, it stays and shows each change.
         if box.panel.box.intersects(settingsWindow.frame) { box.hide() }
     }
@@ -116,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func openBox() { box.show() }
 
+    @objc private func showTour() { box.showTour(shortcut: shortcut) }
+
     @objc private func startNewChat() { box.startNewChat() }
     @objc private func bringBackLastChat() { box.bringBackLastChat() }
 
@@ -127,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Cmd+F also works while a dialog is open.
         guard NSApp.modalWindow == nil else { return }
         chatsWindow.open()
+        box.tour.close()
         if box.panel.box.intersects(chatsWindow.frame) { box.hide() }
     }
 
@@ -231,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = makeRecentChatsMenu()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Show Tour", action: #selector(showTour), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
