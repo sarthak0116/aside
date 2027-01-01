@@ -138,4 +138,30 @@ struct SymbolTests {
         #expect(symbol.layer?.animation(forKey: "loop") == nil)
         #expect(symbol.layer?.contents != nil)
     }
+
+    @Test func theOrbFlowsOnlyWhileClaudeWorks() {
+        let symbol = SymbolView()
+        for status in [Status.thinking, .writing] {
+            symbol.show(status, size: 13)
+            symbol.play(reduceMotion: false)
+            #expect(symbol.orb.isFlowing)
+        }
+        symbol.play(reduceMotion: true)
+        #expect(!symbol.orb.isFlowing)
+        symbol.play(reduceMotion: false)
+        symbol.show(nil, size: 13)
+        #expect(!symbol.orb.isFlowing)
+        #expect(symbol.orb.opacity == 1)
+    }
+
+    @Test func theEarthTakesThePlaceOfTheOrb() {
+        let symbol = SymbolView()
+        symbol.show(.searching, size: 13)
+        symbol.play(reduceMotion: false)
+        #expect(symbol.orb.opacity == 0)
+        #expect(!symbol.orb.isFlowing)
+        symbol.show(.writing, size: 13)
+        #expect(symbol.orb.opacity == 1)
+        #expect(symbol.layer?.contents == nil)
+    }
 }

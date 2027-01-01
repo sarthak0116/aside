@@ -101,33 +101,17 @@ struct TurnView: View {
             } else if let request {
                 RequestView(request: request, textSize: textSize, code: shownCode, copier: copier) { onAnswer(request, $0) }
                     .transition(.appearing)
-            } else if let status {
-                StatusView(status: status, textSize: textSize)
+            } else if status == .stopped {
+                StatusView(status: .stopped, textSize: textSize)
+            }
+            if isWorking || showsCopy || showsRetry {
+                foot
+                    // One height for all it shows, so nothing moves when the answer is done.
+                    .frame(height: max(24, textSize + 9) - 12)
+                    // Further away than a paragraph, so the buttons do not look like part of the answer.
+                    .padding(.top, 6)
                     .opacity(flight.progress)
                     .followsFlight(flight)
-                    .transition(.makingRoom)
-            }
-            if isFinished, !turn.answer.isEmpty, AnswerBlock.onlyDrawing(in: turn.answer) == nil, AnswerBlock.rewrite(in: turn.answer) == nil {
-                CopyButton(label: "Copy Answer", keys: isLast ? "⇧⌘C" : "", id: "\(turn.id)", textSize: textSize, copier: copier) {
-                    copier.copy(answer: turn.answer, id: "\(turn.id)")
-                }
-                    .padding(.vertical, -6)
-                    .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
-                    // After a problem, the button below the answer does the same.
-                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
-                    // Lines the first symbol up with the text.
-                    .padding(.leading, -6)
-                    // Paler and further away than a paragraph, so the buttons do not look like part of the answer.
-                    .padding(.top, 6)
-                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                    .transition(.appearing)
-            } else if isFinished, isLast, turn.problem == nil {
-                // The answer is only a drawing or has a rewrite, which have their own buttons, or was stopped before its first word.
-                IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
-                    .padding(.vertical, -6)
-                    .padding(.leading, -6)
-                    .padding(.top, 6)
-                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .transition(.appearing)
             }
             if let problem = turn.problem {
@@ -139,6 +123,61 @@ struct TurnView: View {
         }
         .textSelection(.enabled)
     }
+
+    /// The orb stays in its place below the newest answer. Beside it is what Claude is doing, and then the buttons.
+    private var foot: some View {
+        HStack(spacing: 6) {
+            if isLast {
+                StatusSymbol(status: isWorking ? status : nil, size: textSize)
+                    .frame(width: textSize + 3, height: textSize + 3)
+                    .accessibilityHidden(true)
+            }
+            if isWorking, let status, !status.title.isEmpty {
+                Text(status.title)
+                    .font(.system(size: textSize))
+                    .contentTransition(.opacity)
+                    .animation(Motion.fading, value: status)
+                    .transition(.makingRoom)
+            }
+            if showsCopy {
+                CopyButton(label: "Copy Answer", keys: isLast ? "⇧⌘C" : "", id: "\(turn.id)", textSize: textSize, copier: copier) {
+                    copier.copy(answer: turn.answer, id: "\(turn.id)")
+                }
+                    .padding(.vertical, -6)
+                    .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
+                    // After a problem, the button below the answer does the same.
+                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
+                    // Lines the first symbol up with the text.
+                    .padding(.leading, -6)
+                    // Paler than the answer.
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                    .transition(.appearing)
+            } else if showsRetry {
+                // The answer is only a drawing or has a rewrite, which have their own buttons, or was stopped before its first word.
+                IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
+                    .padding(.vertical, -6)
+                    .padding(.leading, -6)
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                    .transition(.appearing)
+            }
+        }
+    }
+
+    private var isWorking: Bool {
+        guard let status, status != .stopped, !isSlow, request == nil else { return false }
+        guard status == .writing else { return true }
+        // These show an orb of their own until they are complete.
+        return switch AnswerBlock.parse(answer).last {
+        case .drawing(_, isComplete: false), .panel(_, isComplete: false): false
+        default: true
+        }
+    }
+
+    private var showsCopy: Bool {
+        isFinished && !turn.answer.isEmpty && AnswerBlock.onlyDrawing(in: turn.answer) == nil && AnswerBlock.rewrite(in: turn.answer) == nil
+    }
+
+    private var showsRetry: Bool { isFinished && isLast && turn.problem == nil && !showsCopy }
 }
 
 /// Lines that wrap stay to the right of the bullet or number. A single `Text` cannot do that.

@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// What Claude is doing while there is nothing to read yet.
+/// What Claude is doing.
 enum Status: Equatable {
-    case thinking, searching, reading, building, drawing, arranging, slow, stopped
+    case thinking, searching, reading, building, drawing, arranging, writing, slow, stopped
     /// The name of an ability.
     case using(String)
 
@@ -16,21 +16,21 @@ enum Status: Equatable {
         case .using(let name): "Using \(name)…"
         case .drawing: "Drawing…"
         case .arranging: "Making a view for this…"
+        // The answer itself shows it.
+        case .writing: ""
         case .slow: "Taking longer than usual. You can wait or try again."
         case .stopped: "Stopped"
         }
     }
 
-    /// The pictures of a small loop: dots that fill up, or the Earth turning.
+    /// The Earth turning, while Claude is on the web. Otherwise the orb shows.
     fileprivate var symbols: [NSImage?] {
         switch self {
-        case .thinking, .building, .using, .drawing, .arranging, .slow:
-            [0.3, 0.6, 1].map { NSImage(systemSymbolName: "ellipsis", variableValue: $0, accessibilityDescription: nil) }
         case .searching, .reading:
             ["americas", "asia.australia", "central.south.asia", "europe.africa"].map {
                 NSImage(systemSymbolName: "globe.\($0).fill", accessibilityDescription: nil)
             }
-        case .stopped: []
+        default: []
         }
     }
 }
@@ -59,8 +59,9 @@ struct StatusView: View {
 
 /// Core Animation plays the loop outside the app. SwiftUI's symbol effects take about 7% of a processor core,
 /// also while the box is hidden.
-private struct StatusSymbol: NSViewRepresentable {
-    let status: Status
+struct StatusSymbol: NSViewRepresentable {
+    /// Nil when Claude is done, and the orb keeps still.
+    let status: Status?
     let size: Double
 
     func makeNSView(context: Context) -> SymbolView { SymbolView() }
@@ -71,18 +72,30 @@ private struct StatusSymbol: NSViewRepresentable {
 final class SymbolView: NSView {
     private var status: Status?
     private var size = 0.0
+    let orb = OrbLayer()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.contentsGravity = .center
+        layer?.addSublayer(orb)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ status: Status, size: Double) {
+    override func layout() {
+        super.layout()
+        let side = min(bounds.width, bounds.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        orb.frame = CGRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
+        CATransaction.commit()
+    }
+
+    func show(_ status: Status?, size: Double) {
         guard status != self.status || size != self.size else { return }
-        if self.status != nil {
+        // Only the Earth has pictures that change.
+        if layer?.contents != nil {
             let change = CATransition()
             change.duration = Motion.fade
             layer?.add(change, forKey: "change")
@@ -97,7 +110,7 @@ final class SymbolView: NSView {
     override func viewDidChangeBackingProperties() { play() }
 
     func play(reduceMotion: Bool = Motion.isReduced) {
-        guard let status, let layer else { return }
+        guard let layer else { return }
         let scale = window?.backingScaleFactor ?? 2
         var pictures: [Any] = []
         effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -105,14 +118,16 @@ final class SymbolView: NSView {
             let color = NSColor(cgColor: NSColor.textColor.cgColor) ?? .textColor
             let look = NSImage.SymbolConfiguration(pointSize: size, weight: .medium)
                 .applying(.init(paletteColors: [color]))
-            pictures = status.symbols.compactMap {
+            pictures = (status?.symbols ?? []).compactMap {
                 $0?.withSymbolConfiguration(look)?.layerContents(forContentsScale: scale)
             }
         }
         layer.contentsScale = scale
         layer.contents = pictures.last
         layer.removeAnimation(forKey: "loop")
-        guard !reduceMotion else { return }
+        orb.opacity = pictures.isEmpty ? 1 : 0
+        if pictures.isEmpty, status != nil, !reduceMotion { orb.flow() } else { orb.rest() }
+        guard !reduceMotion, !pictures.isEmpty else { return }
 
         // Each picture stays for a moment and then fades into the next one.
         let loop = CAKeyframeAnimation(keyPath: "contents")
