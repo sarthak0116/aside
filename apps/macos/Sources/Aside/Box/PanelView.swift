@@ -287,6 +287,7 @@ private struct TilesView: View {
             }
             Text(tile.value.text)
                 .font(.system(size: textSize + 7, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         }

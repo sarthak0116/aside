@@ -106,15 +106,25 @@ struct PlayerView: View {
             .controlSize(.small)
             .disabled(count < 2)
             .padding(.horizontal, 6)
-            Text("\(state.index + 1) of \(count)").font(.system(size: textSize - 1, weight: .medium)).monospacedDigit().fixedSize()
-            Picker("Speed", selection: $state.speed) {
-                ForEach(PlayerState.speeds, id: \.self) { Text("\($0.formatted())x") }
+            SteadyText(text: "\(state.index + 1) of \(count)", widest: ["\(count) of \(count)"], alignment: .trailing)
+                .font(.system(size: textSize - 1, weight: .medium))
+                .fixedSize()
+            // As wide as the widest speed, so that the slider keeps its width.
+            ZStack(alignment: .trailing) {
+                ForEach(PlayerState.speeds, id: \.self) { speedPicker(.constant($0)).hidden() }
+                speedPicker($state.speed)
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .buttonStyle(.borderless)
-            .fixedSize()
         }
+    }
+
+    private func speedPicker(_ speed: Binding<Double>) -> some View {
+        Picker("Speed", selection: speed) {
+            ForEach(PlayerState.speeds, id: \.self) { Text("\($0.formatted())x") }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .buttonStyle(.borderless)
+        .fixedSize()
     }
 
     private func button(_ symbol: String, _ label: String, isOn: Bool, action: @escaping () -> Void) -> some View {
