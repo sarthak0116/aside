@@ -101,8 +101,8 @@ struct PeelTests {
         try drag(handle, by: CGSize(width: -900, height: 100))
         let peeled = try #require(controller.peel.panels.first)
         try await wait { peeled.alphaValue == 1 }
-        // Until the content has followed the height.
-        try await Task.sleep(for: .milliseconds(300))
+        // Until the content has followed the height. Before that it scrolls.
+        try await wait { views(NSScrollView.self, in: peeled.contentView).isEmpty }
         let field = try #require(views(NSTextField.self, in: peeled.contentView).first { $0.isEditable })
         let content = try #require(peeled.contentView)
         func hit(_ point: NSPoint) -> NSView? { content.hitTest(point) }
