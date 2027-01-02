@@ -14,10 +14,13 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
+    <!-- Without this, publish leaves out resources.pri, and no control of WinUI loads. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
   </PropertyGroup>
   <!-- The tools for these steps run only on Windows. Without them, other systems can still check the code. -->
   <PropertyGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
     <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>false</EnableMsixTooling>
     <EnableCoreMrtTooling>false</EnableCoreMrtTooling>
     <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
   </PropertyGroup>
