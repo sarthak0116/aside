@@ -28,6 +28,8 @@ apps/macos/scripts/build-app.sh --install
 open /Applications/Aside.app
 ```
 
+The first time, a short tour shows what Aside can do. To see it again, choose Show Tour from the menu bar icon.
+
 ## Use
 
 | Keys | Action |
