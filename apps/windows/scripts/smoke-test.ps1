@@ -1,0 +1,86 @@
+# Opens the built app on a real Windows desktop, asks a question and saves pictures of the box.
+# It puts a fake claude in the install folder, so do not run it on a PC that has Claude Code.
+param(
+    [Parameter(Mandatory)] [string] $App,
+    [Parameter(Mandatory)] [string] $FakeClaude,
+    [Parameter(Mandatory)] [string] $Pictures
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string type, string title);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+public struct Rect { public int Left, Top, Right, Bottom; }
+'@
+
+function Save-Picture([string] $name) {
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+    [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+    $bitmap.Save((Join-Path $Pictures "$name.png"))
+}
+
+function Wait-Box([bool] $visible, [string] $after) {
+    foreach ($try in 1..100) {
+        if ($process.HasExited) { throw "Aside quit with code $($process.ExitCode) $after." }
+        $window = [Smoke.Win]::FindWindowW([NullString]::Value, 'Aside')
+        if ([Smoke.Win]::IsWindowVisible($window) -eq $visible) {
+            Start-Sleep -Seconds 2
+            return $window
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    Save-Picture 'failed'
+    throw "The box should be $(if ($visible) { 'open' } else { 'hidden' }) $after."
+}
+
+function Get-Height($window) {
+    $rect = New-Object Smoke.Win+Rect
+    [void][Smoke.Win]::GetWindowRect($window, [ref] $rect)
+    Write-Host "Box: $($rect.Left), $($rect.Top) to $($rect.Right), $($rect.Bottom)"
+    $rect.Bottom - $rect.Top
+}
+
+$folder = Join-Path $env:USERPROFILE '.local\bin'
+if (Test-Path (Join-Path $folder 'claude.exe')) { throw 'This PC has a claude already.' }
+New-Item -ItemType Directory -Force $folder, $Pictures | Out-Null
+Copy-Item (Join-Path $FakeClaude '*') $folder -Recurse
+
+$process = Start-Process $App -PassThru
+try {
+    $window = Wait-Box $true 'after the start'
+    $empty = Get-Height $window
+    Save-Picture '1-new'
+
+    [System.Windows.Forms.SendKeys]::SendWait('how do I reverse a string?{ENTER}')
+    Start-Sleep -Seconds 3
+    Save-Picture '2-answer'
+    if ((Get-Height $window) -le $empty + 100) { throw 'The box did not grow with the answer.' }
+
+    [System.Windows.Forms.SendKeys]::SendWait('offline{ENTER}')
+    Start-Sleep -Seconds 2
+    Save-Picture '3-problem'
+
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    [void](Wait-Box $false 'after Esc')
+
+    # Alt+Shift+Space
+    foreach ($key in 0x12, 0x10, 0x20) { [Smoke.Win]::keybd_event($key, 0, 0, [UIntPtr]::Zero) }
+    foreach ($key in 0x20, 0x10, 0x12) { [Smoke.Win]::keybd_event($key, 0, 2, [UIntPtr]::Zero) }
+    [void](Wait-Box $true 'after the shortcut')
+
+    [System.Windows.Forms.SendKeys]::SendWait('^n')
+    Start-Sleep -Seconds 1
+    if ((Get-Height $window) -ne $empty) { throw 'New chat did not clear the box.' }
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    [void](Wait-Box $false 'after Esc')
+
+    Start-Process $App -Wait
+    [void](Wait-Box $true 'after opening Aside again')
+    Save-Picture '4-opened-again'
+}
+finally {
+    Stop-Process $process -Force -ErrorAction SilentlyContinue
+}
