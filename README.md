@@ -46,7 +46,7 @@ The first time, a short tour shows what Aside can do. To see it again, choose Sh
 | Cmd+Shift+S | Take a screenshot to ask about |
 | Cmd+L | Lay a lens over the screen |
 | Cmd+F | Search your chats |
-| Cmd+Return | Allow what Claude asks for, or swap in a rewrite |
+| Cmd+Return | Allow what Claude asks for, or copy a rewrite to replace your selection |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
 | Page Up, Page Down | Scroll the chat |
@@ -76,7 +76,7 @@ Type a sum, such as `18% of 4200` or `3 * (4 + 5)`, and the result appears above
 
 Select text in any app, then choose Services > Ask Aside from the right-click menu or the app's menu. The box opens with the text above the input. Type a question and press Enter. Nothing is sent before that.
 
-Ask for a change, such as "make this friendlier", and Aside marks what is different: struck words are gone, underlined words are new. Click a change to take it back. Then press Swap In or Cmd+Return. The box closes, and Cmd+V in your app replaces the text that is still selected. The new text is plain, so bold and links in the original are lost. Swap In works once for each selection, and not for text over 20,000 characters, because Claude gets only the first part of it.
+Ask for a change, such as "make this friendlier", and Aside marks what is different: struck words are gone, underlined words are new. Click a change to take it back. Then press Copy to Replace or Cmd+Return. The box closes, and Cmd+V in your app replaces the text if it is still selected. If it is not, select it again first. The new text is plain, so bold and links in the original are lost. Copy to Replace works once for each selection, and not for text over 20,000 characters, because Claude gets only the first part of it.
 
 To give it a key, open System Settings > Keyboard > Keyboard Shortcuts > Services > Text, and double-click the space to the right of Ask Aside. If Ask Aside is missing, log out of your Mac and back in.
 
