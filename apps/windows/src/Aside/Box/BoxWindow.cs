@@ -101,10 +101,12 @@ internal sealed partial class BoxWindow : Window
         var scale = Native.GetDpiForWindow(Handle) / 96.0;
         var area = display.WorkArea;
         conversation.MaxHeight = Math.Min(MaxChatHeight, area.Height / scale - 200);
-        var width = (int)Math.Ceiling(BoxWidth * scale) + AppWindow.Size.Width - AppWindow.ClientSize.Width;
+        // Windows adds an invisible frame on the left, on the right and below.
+        var frames = AppWindow.Size.Width - AppWindow.ClientSize.Width;
+        var width = (int)Math.Ceiling(BoxWidth * scale) + frames;
         var height = (int)Math.Ceiling(content.ActualHeight * scale) + AppWindow.Size.Height - AppWindow.ClientSize.Height;
         AppWindow.MoveAndResize(new RectInt32(
-            area.X + (area.Width - width) / 2, area.Y + area.Height - height - (int)(Gap * scale), width, height));
+            area.X + (area.Width - width) / 2, area.Y + area.Height - height + frames / 2 - (int)(Gap * scale), width, height));
     }
 
     private void MakeContent()

@@ -11,6 +11,8 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string type, string title);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 public struct Rect { public int Left, Top, Right, Bottom; }
 '@
@@ -46,17 +48,28 @@ function Get-Height($window) {
     $rect.Bottom - $rect.Top
 }
 
+# Windows gives the keyboard to an app only when the user opens it, and here a script did.
+function Click-Box($window) {
+    $rect = New-Object Smoke.Win+Rect
+    [void][Smoke.Win]::GetWindowRect($window, [ref] $rect)
+    [void][Smoke.Win]::SetCursorPos($rect.Left + 60, $rect.Bottom - 40)
+    foreach ($flag in 2, 4) { [Smoke.Win]::mouse_event($flag, 0, 0, 0, [UIntPtr]::Zero) }
+    Start-Sleep -Milliseconds 500
+}
+
 $folder = Join-Path $env:USERPROFILE '.local\bin'
 if (Test-Path (Join-Path $folder 'claude.exe')) { throw 'This PC has a claude already.' }
 New-Item -ItemType Directory -Force $folder, $Pictures | Out-Null
 Copy-Item (Join-Path $FakeClaude '*') $folder -Recurse
 
+(New-Object -ComObject Shell.Application).MinimizeAll()
 $errors = Join-Path $Pictures 'errors.txt'
 $process = Start-Process $App -PassThru -RedirectStandardError $errors
 try {
     $window = Wait-Box $true 'after the start'
     $empty = Get-Height $window
     Save-Picture '1-new'
+    Click-Box $window
 
     [System.Windows.Forms.SendKeys]::SendWait('how do I reverse a string?{ENTER}')
     Start-Sleep -Seconds 3
