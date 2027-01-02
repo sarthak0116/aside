@@ -1,8 +1,8 @@
 import AppKit
-import AsideCore
 import SwiftUI
 import Testing
 @testable import Aside
+@testable import AsideCore
 
 @MainActor
 struct SettingsWindowTests {
@@ -58,6 +58,32 @@ struct SettingsWindowTests {
         // Start at Login is not in the file, so it still works.
         #expect(controls.filter(\.isEnabled).count == 1)
         #expect(try readFile() == text)
+    }
+
+    @Test func saysWhenTheTextAboutTheUserIsFull() {
+        let limit = AsideCore.Settings.instructionsLimit
+        func note(_ count: Int) -> String? { SettingsView.lengthNote(for: String(repeating: "a", count: count)) }
+        #expect(note(0) == nil)
+        #expect(note(limit - 201) == nil)
+        #expect(note(limit - 1)?.contains(limit.formatted()) == true)
+        #expect(note(limit)?.hasSuffix("There is no room for more.") == true)
+    }
+
+    @Test func asksBeforeItDeletesAnAbility() throws {
+        let abilities = AbilityStore(file: file)
+        let ability = try Ability(["name": "Greeter", "summary": "Greets.", "code": "function run() { return 1; }"])
+        try abilities.add(ability)
+        let window = SettingsWindow(store: SettingsStore(file: file.appendingPathExtension("2")), state: state, abilities: abilities)
+        window.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        for (button, count) in [(NSApplication.ModalResponse.alertSecondButtonReturn, 1), (.alertFirstButtonReturn, 0)] {
+            state.onDeleteAbility(ability)
+            let sheet = try #require(window.attachedSheet)
+            #expect(abilities.abilities.count == 1)
+            window.endSheet(sheet, returnCode: button)
+            #expect(abilities.abilities.count == count)
+        }
     }
 
     @Test func startAtLoginShowsWhatMacOSSays() {

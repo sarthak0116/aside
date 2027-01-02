@@ -12,17 +12,21 @@ final class SettingsState: ObservableObject {
     var onToggleStartAtLogin: () -> Void = {}
     var onChangeShortcut: () -> Void = {}
     var onOpenFile: () -> Void = {}
+    var onDeleteAbility: (Ability) -> Void = { _ in }
 }
 
 /// The one settings window. It is hidden when closed and used again.
 final class SettingsWindow: NormalWindow {
     private let store: SettingsStore
     private let state: SettingsState
+    private let abilities: AbilityStore
 
     init(store: SettingsStore, state: SettingsState, abilities: AbilityStore) {
         self.store = store
         self.state = state
+        self.abilities = abilities
         super.init(title: "Aside Settings", content: SettingsView(store: store, state: state, abilities: abilities))
+        state.onDeleteAbility = { [weak self] in self?.askToDelete($0) }
     }
 
     override func open() {
@@ -37,6 +41,26 @@ final class SettingsWindow: NormalWindow {
     override func becomeKey() {
         super.becomeKey()
         refresh()
+    }
+
+    private func askToDelete(_ ability: Ability) {
+        let alert = NSAlert()
+        alert.messageText = "Delete “\(ability.name)”?"
+        alert.informativeText = "You can't undo this. Claude can build it again when you ask for it."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: self) { [weak self] in
+            if $0 == .alertFirstButtonReturn { self?.delete(ability) }
+        }
+    }
+
+    private func delete(_ ability: Ability) {
+        do { try abilities.remove(ability) } catch {
+            let alert = NSAlert()
+            alert.messageText = "“\(ability.name)” could not be deleted"
+            alert.informativeText = error.localizedDescription
+            alert.beginSheetModal(for: self)
+        }
     }
 }
 
@@ -62,6 +86,14 @@ struct SettingsView: View {
         return Binding(get: { exact.wrappedValue }, set: {
             exact.wrappedValue = String($0.prefix(AsideCore.Settings.instructionsLimit))
         })
+    }
+
+    /// Nil until the text is nearly too long. What goes past the limit is cut off.
+    static func lengthNote(for text: String) -> String? {
+        let limit = AsideCore.Settings.instructionsLimit
+        guard text.count >= limit * 9 / 10 else { return nil }
+        let count = "\(text.count.formatted()) of \(limit.formatted()) characters"
+        return text.count < limit ? count : "\(count). There is no room for more."
     }
 
     /// Shows what macOS says after the change, because it can refuse or ask the user first.
@@ -98,6 +130,9 @@ struct SettingsView: View {
                         Text("Claude knows this in every new chat. It goes to Claude with your questions.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                        if let note = Self.lengthNote(for: store.settings.instructions) {
+                            Text(note).font(.subheadline.monospacedDigit())
+                        }
                     }
                     Toggle(isOn: binding(\.saveChats)) {
                         Text("Save recent chats")
@@ -160,7 +195,7 @@ struct SettingsView: View {
                 }
                 ForEach(abilities.abilities) { ability in
                     LabeledContent {
-                        Button("Delete") { try? abilities.remove(ability) }
+                        Button("Delete…") { state.onDeleteAbility(ability) }
                             .accessibilityLabel("Delete \(ability.name)")
                     } label: {
                         Text(ability.name)
