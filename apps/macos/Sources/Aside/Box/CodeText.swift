@@ -11,9 +11,11 @@ struct CodeText: View {
     @StateObject private var formatter = CodeFormatter()
 
     var body: some View {
-        Text(formatter.format(code, language: language))
-            .font(.system(size: textSize - 1, design: .monospaced))
-            .lineSpacing(3)
+        Marked(text: formatter.format(code, language: language)) {
+            Text($0)
+                .font(.system(size: textSize - 1, design: .monospaced))
+                .lineSpacing(3)
+        }
     }
 }
 

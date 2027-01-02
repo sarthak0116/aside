@@ -16,6 +16,8 @@ class BoxPanel: NSPanel {
     var onEscape: () -> Bool = { false }
     /// Gets keys and clicks first. Returns true if nothing else should get them.
     var onEvent: (NSEvent) -> Bool = { _ in false }
+    /// True while the user types in the field that finds words in the chat.
+    var isFinding: () -> Bool = { false }
     /// Puts the cursor in the input.
     var onFocus: () -> Void = {}
     /// Scrolls the chat by this many pages.
@@ -153,7 +155,7 @@ class BoxPanel: NSPanel {
         }
         if event.type == .keyDown, event.keyCode != Self.spaceBar { hold?.cancel() }
         if event.type == .keyUp, event.keyCode == Self.spaceBar { endHold() }
-        if event.type == .keyDown, handle(event) { return }
+        if event.type == .keyDown, !isFinding(), handle(event) { return }
         super.sendEvent(event)
     }
 

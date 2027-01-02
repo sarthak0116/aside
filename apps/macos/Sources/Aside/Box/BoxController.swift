@@ -8,6 +8,7 @@ final class BoxController {
     let missedAnswer: MissedAnswer
     let menu: ModelMenu
     private let voice: Voice
+    private let find = Find()
     private let chat: Chat
     private let state: BoxState
     private let typewriter = Typewriter()
@@ -60,7 +61,7 @@ final class BoxController {
         self.voice = voice
         menu = ModelMenu(chat: chat)
         let hostingView = NSHostingView(rootView: BoxView(
-            chat: chat, state: state, typewriter: typewriter, reader: state.reader, menu: menu, voice: voice,
+            chat: chat, state: state, typewriter: typewriter, reader: state.reader, menu: menu, voice: voice, find: find,
             onNewChat: { [chat, state, typewriter] in
                 chat.startNewChat(shownCount: typewriter.shownCount)
                 state.openCount += 1
@@ -87,7 +88,12 @@ final class BoxController {
         state.tips.box = { [panel] in panel.box }
         menu.box = { [panel] in panel.box }
         menu.onToggle = { [state] in state.tips.isMuted = $0 }
-        panel.onEvent = { [menu, voice] in voice.handle($0) || menu.handle($0) }
+        panel.onEvent = { [menu, voice, find] in voice.handle($0) || menu.handle($0) || find.handle($0) }
+        panel.isFinding = { [find] in find.isFocused }
+        find.onShow = { [state] in state.reader.show($0) }
+        find.onClose = { [state] in state.openCount += 1 }
+        find.onMove = { [panel] in panel.announce($0) }
+        chat.$turns.sink { [find] in find.follow($0) }.store(in: &subscriptions)
         panel.onLeave = { [menu, voice] in
             menu.close()
             // The microphone must not stay on without the box.
@@ -100,7 +106,7 @@ final class BoxController {
         panel.onEdit = { [weak self] in self?.editLastQuestion() ?? false }
         panel.onSwapIn = { [weak self] in self?.swapInLastRewrite() ?? false }
         state.onSwapIn = { [weak self] in _ = self?.swapIn($0, at: $1, $2) }
-        panel.onEscape = { [state] in state.cancelWaiting() || state.cancelEdit() }
+        panel.onEscape = { [state, find] in find.close() || state.cancelWaiting() || state.cancelEdit() }
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
         chat.$isAnswering.removeDuplicates().receive(on: DispatchQueue.main)
             .sink { [chat, state] _ in state.sendWaiting(to: chat) }.store(in: &subscriptions)
@@ -277,6 +283,13 @@ final class BoxController {
     func allowRequest(at now: Double = CACurrentMediaTime()) {
         guard let request = chat.requests.first, now - requestShownAt > 1 else { return }
         chat.answer(request, allow: true)
+    }
+
+    /// Returns false if there is no chat to look in.
+    func findInChat() -> Bool {
+        guard panel.isKeyWindow, !chat.turns.isEmpty else { return false }
+        find.open()
+        return true
     }
 
     func stop() { chat.stop(shownCount: typewriter.shownCount) }

@@ -45,7 +45,8 @@ The first time, a short tour shows what Aside can do. To see it again, choose Sh
 | Cmd+O | Add files |
 | Cmd+Shift+S | Take a screenshot to ask about |
 | Cmd+L | Lay a lens over the screen |
-| Cmd+F | Search your chats |
+| Cmd+F | Find words in the open chat |
+| Cmd+Shift+F | Search all your chats |
 | Cmd+Return | Allow what Claude asks for, or copy a rewrite to replace your selection |
 | Cmd++, Cmd+-, Cmd+0 | Bigger, smaller or default text |
 | Cmd+comma | Settings |
@@ -66,7 +67,7 @@ When an answer is a list of steps, press the numbered list button to see one ste
 
 ## Recent chats
 
-Aside keeps your last 200 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one of the newest from Recent Chats in the menu bar menu, or press Cmd+F to search all of them and to delete single ones. Clear Recent Chats in the menu deletes them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
+Aside keeps your last 200 chats on this Mac, in `~/Library/Application Support/Aside/Chats`. Open one of the newest from Recent Chats in the menu bar menu, or press Cmd+Shift+F to search all of them and to delete single ones. Clear Recent Chats in the menu deletes them all. Files and images are not saved, only their names. To save nothing, turn off Save recent chats in Settings.
 
 ## Answers without a question
 

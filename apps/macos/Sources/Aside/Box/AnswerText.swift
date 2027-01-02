@@ -10,9 +10,11 @@ struct AnswerText: View {
     @StateObject var formatter = AnswerFormatter()
 
     var body: some View {
-        Text(formatter.format(text, textSize: textSize), textSize: textSize, maximumWidth: formulaWidth)
-            .font(.system(size: textSize))
-            .lineSpacing(3)
+        Marked(text: formatter.format(text, textSize: textSize)) {
+            Text($0, textSize: textSize, maximumWidth: formulaWidth)
+                .font(.system(size: textSize))
+                .lineSpacing(3)
+        }
     }
 }
 
