@@ -170,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc private func stopAnswer() { box.stop() }
-    @objc private func allowRequest() { if let request = chat.requests.first { chat.answer(request, allow: true) } }
+    @objc private func allowRequest() { box.allowRequest() }
 
     /// Without a question from Claude, Cmd+Return sends the text like Return.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

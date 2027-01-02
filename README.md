@@ -36,7 +36,7 @@ The first time, a short tour shows what Aside can do. To see it again, choose Sh
 |---|---|
 | Option+Shift+Space | Open or hide the box |
 | Cmd+Shift+T | Bring back the last chat |
-| Enter | Send |
+| Enter | Send. While Claude is still answering, your question is sent after that |
 | Shift+Enter | New line |
 | Hold Space | Speak your question |
 | Cmd+. | Stop the answer |
