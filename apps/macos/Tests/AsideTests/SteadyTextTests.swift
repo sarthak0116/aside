@@ -61,7 +61,7 @@ struct SteadyTextTests {
         return TurnView(
             turn: turn, onFollow: { _ in }, onEdit: {}, answer: answer, status: status, request: nil, shownCode: ShownCode(),
             onAnswer: { _, _ in }, onAsk: nil, onPeel: { _, _ in }, original: nil, rewrites: Rewrites(), onSwapIn: nil, isSlow: false,
-            textSize: textSize, formulaWidth: 300, isFinished: status == nil, isLast: true, flight: Flight(), copier: state.copier, onRetry: {}
+            textSize: textSize, formulaWidth: 300, isFinished: status == nil, isLast: true, flight: Flight(), copier: state.copier, onRetry: {}, onBringBack: nil
         )
     }
 

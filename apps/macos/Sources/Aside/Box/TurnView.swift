@@ -30,6 +30,8 @@ struct TurnView: View {
     let flight: Flight
     let copier: Copier
     let onRetry: () -> Void
+    /// Nil if this answer did not replace another one.
+    let onBringBack: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -146,7 +148,7 @@ struct TurnView: View {
                     .padding(.vertical, -6)
                     .modifier(FollowModifier(answer: turn.answer, textSize: textSize, onFollow: onFollow))
                     // After a problem, the button below the answer does the same.
-                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, textSize: textSize, onRetry: onRetry))
+                    .modifier(RetryModifier(isShown: isLast && turn.problem == nil, buttons: retryButtons))
                     // Lines the first symbol up with the text.
                     .padding(.leading, -6)
                     // Paler than the answer.
@@ -154,14 +156,15 @@ struct TurnView: View {
                     .transition(.appearing)
             } else if showsRetry {
                 // The answer is only a drawing or has a rewrite, which have their own buttons, or was stopped before its first word.
-                IconButton(symbol: "arrow.clockwise", label: "Try Again", size: textSize - 2, action: onRetry)
-                    .padding(.vertical, -6)
+                retryButtons
                     .padding(.leading, -6)
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .transition(.appearing)
             }
         }
     }
+
+    private var retryButtons: RetryButtons { RetryButtons(textSize: textSize, onRetry: onRetry, onBringBack: onBringBack) }
 
     private var isWorking: Bool {
         guard let status, status != .stopped, !isSlow, request == nil else { return false }

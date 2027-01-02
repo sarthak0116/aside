@@ -95,6 +95,8 @@ public final class Chat: ObservableObject {
     private var needsReminder = false
     /// The turn that `retry` asked again. Its answer comes back if the new attempt fails.
     private(set) var replaced: Turn?
+    /// The answer before the last Try Again or edit, until the next question.
+    @Published public private(set) var older: Turn?
     /// Questions `claude` has not finished yet. A stopped question counts until `claude` confirms it.
     private var unfinished = 0
     private var wait: DispatchWorkItem?
@@ -130,6 +132,7 @@ public final class Chat: ObservableObject {
         for index in turns.indices { turns[index].quote?.ends = nil }
         for index in lastChat.indices { lastChat[index].quote?.ends = nil }
         replaced?.quote?.ends = nil
+        older?.quote?.ends = nil
         self.quote = quote
     }
 
@@ -150,6 +153,7 @@ public final class Chat: ObservableObject {
     public func swapIn(_ text: String, for turn: Turn) -> String? {
         guard canSwapIn(turn), !text.isEmpty, let index = indexOfOriginal(of: turn), let ends = turns[index].quote?.ends else { return nil }
         turns[index].quote?.ends = nil
+        older?.quote?.ends = nil
         return ends.before + text + ends.after
     }
 
@@ -208,6 +212,7 @@ public final class Chat: ObservableObject {
         self.attachments = []
         refusal = nil
         replaced = nil
+        older = nil
         ask(question, about: quote, attachments)
     }
 
@@ -262,13 +267,22 @@ public final class Chat: ObservableObject {
         bringBackReplaced()
     }
 
+    /// Puts the answer before the last Try Again or edit in place of the new one. Doing it again brings back the new one.
+    public func bringBackOlder() {
+        guard !isAnswering, let old = older, let new = turns.last else { return }
+        older = new
+        turns[turns.count - 1] = old
+        // This process knows only the new answer. The next one gets the old one in the reminder.
+        quit()
+    }
+
     /// Shows the old answer again if the new attempt ended with a problem, or was stopped before it had any text.
     private func bringBackReplaced() {
         guard !isAnswering, var old = replaced else { return }
         // Forget it now, or it could come back in another chat.
         replaced = nil
-        guard !old.answer.isEmpty, let last = turns.last,
-              last.problem != nil || last.wasStopped && last.answer.isEmpty else { return }
+        guard !old.answer.isEmpty, let last = turns.last else { return }
+        guard last.problem != nil || last.wasStopped && last.answer.isEmpty else { return older = old }
         old.problem = last.problem
         // What the user added for the new attempt goes back above the input.
         attachments = last.attachments.filter { !old.attachments.contains($0) } + attachments
@@ -300,6 +314,7 @@ public final class Chat: ObservableObject {
         if !turns.isEmpty { lastChat = turns }
         quit()
         turns = []
+        older = nil
         chatID = UUID()
         quote = nil
         loading?.cancel()
