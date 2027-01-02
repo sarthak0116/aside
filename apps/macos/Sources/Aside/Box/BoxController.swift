@@ -25,6 +25,9 @@ final class BoxController {
     private var heights: AnyCancellable?
     private var edits: AnyCancellable?
     private var drafts: AnyCancellable?
+    private var subscriptions: Set<AnyCancellable> = []
+    /// Since when the user can see what Claude asks for.
+    private var requestShownAt = -Double.infinity
     /// Reads the questions of the saved chats in the background.
     var readQuestions: (@escaping (QuestionMemory) -> Void) -> Void = { _ in }
     var onOpenChat: (UUID) -> Void = { _ in }
@@ -88,7 +91,14 @@ final class BoxController {
         panel.onEdit = { [weak self] in self?.editLastQuestion() ?? false }
         panel.onSwapIn = { [weak self] in self?.swapInLastRewrite() ?? false }
         state.onSwapIn = { [weak self] in _ = self?.swapIn($0, at: $1, $2) }
-        panel.onEscape = { [state] in state.cancelEdit() }
+        panel.onEscape = { [state] in state.cancelWaiting() || state.cancelEdit() }
+        // Published values arrive before they are stored, so wait for the next turn of the main queue.
+        chat.$isAnswering.removeDuplicates().receive(on: DispatchQueue.main)
+            .sink { [chat, state] _ in state.sendWaiting(to: chat) }.store(in: &subscriptions)
+        state.$waitsFor.map { $0 != nil }.removeDuplicates().filter { $0 }
+            .sink { [panel] _ in panel.announce(WaitingView.title) }.store(in: &subscriptions)
+        chat.$requests.map(\.first?.id).removeDuplicates()
+            .sink { [weak self] _ in self?.requestShownAt = CACurrentMediaTime() }.store(in: &subscriptions)
         state.onEdit = { [weak self] in _ = self?.editLastQuestion() }
         edits = chat.$turns.sink { [state] in state.follow($0) }
         drafts = state.$draft.combineLatest(state.$edit, chat.$turns.map(\.isEmpty), chat.$quote.combineLatest(chat.$attachments))
@@ -216,6 +226,12 @@ final class BoxController {
         panel.orderOut(nil)
     }
 
+    /// For Cmd+Return, which also sends. A request that has just appeared must not be allowed by accident.
+    func allowRequest(at now: Double = CACurrentMediaTime()) {
+        guard let request = chat.requests.first, now - requestShownAt > 1 else { return }
+        chat.answer(request, allow: true)
+    }
+
     func stop() { chat.stop(shownCount: typewriter.shownCount) }
 
     func startNewChat() {
@@ -315,6 +331,7 @@ final class BoxController {
         } else if !panel.isVisible {
             moveToActiveScreen()
         }
+        if !panel.isVisible { requestShownAt = CACurrentMediaTime() }
         // Opening the box clears this.
         let missedAnswer = missedAnswer.isWaiting
         panel.open()

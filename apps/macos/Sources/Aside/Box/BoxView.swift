@@ -3,7 +3,12 @@ import SwiftUI
 
 /// View state lives here because `@State` needs a macro that ships only with full Xcode.
 final class BoxState: ObservableObject {
-    @Published var draft = ""
+    @Published var draft = "" {
+        // A changed question is not finished yet.
+        didSet { if draft != oldValue, waitsFor != nil { waitsFor = nil } }
+    }
+    /// The answer after which the question in the input is sent.
+    @Published var waitsFor: Turn.ID?
     /// Shown in the empty input until the first question.
     @Published var hint: String?
     @Published var textSize = 13.0
@@ -42,7 +47,7 @@ final class BoxState: ObservableObject {
     init(copier: Copier = Copier()) { self.copier = copier }
 
     func submit(to chat: Chat, reduceMotion: Bool = Motion.isReduced) {
-        guard !chat.isAnswering else { return }
+        guard !chat.isAnswering else { return waitToSend(to: chat) }
         // A file added a moment ago must not miss its question, so wait for it.
         if let loading = chat.loading {
             let question = draft, turn = edit?.turn
@@ -132,6 +137,9 @@ struct BoxView: View {
                 }
                 if state.edit != nil {
                     QuestionEditView(textSize: state.textSize) { state.cancelEdit() }
+                }
+                if state.waitsFor != nil {
+                    WaitingView(textSize: state.textSize) { state.cancelWaiting() }
                 }
                 WhisperView(whispers: state.whispers, copier: state.copier, textSize: state.textSize) { state.onWhisper() }
                 composer
