@@ -80,8 +80,8 @@ struct RedlineView: View {
                         copier.copy(rewrites.result(of: id, for: text), id: id)
                     }
                     if isComplete, let onSwapIn, redline?.changeCount != 0 {
-                        CapsuleButton(title: "Swap In", textSize: textSize, isMain: true, action: onSwapIn)
-                            .tip("Copy It for Your Selection", keys: isLast ? "⌘↩" : "")
+                        CapsuleButton(title: "Copy to Replace", textSize: textSize, isMain: true, action: onSwapIn)
+                            .tip("Copy It and Go Back to Your Selection", keys: isLast ? "⌘↩" : "")
                     }
                 }
             }

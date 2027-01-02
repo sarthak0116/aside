@@ -19,7 +19,7 @@ final class BoxController {
     }
     private(set) lazy var lens = LensController(state: state) { [chat] in chat.model }
     let panel: BoxPanel
-    /// Says what to do after Swap In, when the box is gone.
+    /// Says what to do after Copy to Replace, when the box is gone.
     let note = TipPanel()
     private let announcer: Announcer
     private var heights: AnyCancellable?
@@ -292,11 +292,11 @@ final class BoxController {
         let id = Rewrites.id(of: turn, at: index)
         guard let whole = chat.swapIn(state.rewrites.result(of: id, for: text), for: turn) else { return false }
         state.copier.copy(whole, id: id)
-        panel.announce("Copied. Press Command V to replace your selection.")
+        panel.announce("Copied. Press Command V while your text is still selected.")
         let box = panel.box
         hide()
-        note.show(Tip(text: "Press ⌘V to replace your selection"), above: NSRect(x: box.midX, y: box.minY, width: 0, height: 0), in: box, glides: false)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [note] in note.orderOut(nil) }
+        note.show(Tip(text: "Copied. Press ⌘V while your text is still selected"), above: NSRect(x: box.midX, y: box.minY, width: 0, height: 0), in: box, glides: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [note] in note.orderOut(nil) }
         return true
     }
 
