@@ -5,6 +5,8 @@ import Foundation
 /// Apps opened from Finder do not get the shell's PATH, so the usual install
 /// folders are checked directly.
 public enum ClaudeLocator {
+    public static let website = URL(string: "https://code.claude.com")!
+
     public static var defaultFolders: [String] {
         let home = NSHomeDirectory()
         return [

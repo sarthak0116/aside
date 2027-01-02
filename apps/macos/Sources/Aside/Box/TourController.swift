@@ -30,7 +30,7 @@ final class TourController {
     func open(at box: NSRect, shortcut: Shortcut?) {
         panel.box = NSRect(x: (box.midX - Self.width / 2).rounded(), y: box.minY, width: Self.width, height: panel.box.height)
         panel.open()
-        tour.start(shortcut: shortcut)
+        tour.start(shortcut: shortcut, hasClaude: ClaudeLocator.find() != nil)
     }
 
     func close() { if panel.isVisible { panel.orderOut(nil) } }
