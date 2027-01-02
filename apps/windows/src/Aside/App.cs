@@ -33,6 +33,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
             var queue = DispatcherQueue.GetForCurrentThread();
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
             var app = new App();
+            // Windows closes the app without a word about the reason.
+            app.UnhandledException += (_, args) => Console.Error.WriteLine($"{args.Message}\n{args.Exception}");
             ThreadPool.RegisterWaitForSingleObject(
                 opened, (_, _) => queue.TryEnqueue(() => app.box?.ShowBox()), null, Timeout.Infinite, executeOnlyOnce: false);
         });

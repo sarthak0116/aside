@@ -24,7 +24,10 @@ function Save-Picture([string] $name) {
 
 function Wait-Box([bool] $visible, [string] $after) {
     foreach ($try in 1..100) {
-        if ($process.HasExited) { throw "Aside quit with code $($process.ExitCode) $after." }
+        if ($process.HasExited) {
+            Get-Content $errors | Write-Host
+            throw "Aside quit with code $($process.ExitCode) $after."
+        }
         $window = [Smoke.Win]::FindWindowW([NullString]::Value, 'Aside')
         if ([Smoke.Win]::IsWindowVisible($window) -eq $visible) {
             Start-Sleep -Seconds 2
@@ -48,7 +51,8 @@ if (Test-Path (Join-Path $folder 'claude.exe')) { throw 'This PC has a claude al
 New-Item -ItemType Directory -Force $folder, $Pictures | Out-Null
 Copy-Item (Join-Path $FakeClaude '*') $folder -Recurse
 
-$process = Start-Process $App -PassThru
+$errors = Join-Path $Pictures 'errors.txt'
+$process = Start-Process $App -PassThru -RedirectStandardError $errors
 try {
     $window = Wait-Box $true 'after the start'
     $empty = Get-Height $window
