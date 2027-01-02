@@ -47,11 +47,6 @@ internal sealed partial class ScreenPicker : Window
 
         Title = "Take a screenshot";
         AppWindow.IsShownInSwitchers = false;
-        var presenter = OverlappedPresenter.Create();
-        presenter.IsAlwaysOnTop = true;
-        presenter.IsResizable = false;
-        presenter.SetBorderAndTitleBar(hasBorder: false, hasTitleBar: false);
-        AppWindow.SetPresenter(presenter);
 
         var picture = new WriteableBitmap(bounds.Width, bounds.Height);
         using (var stream = picture.PixelBuffer.AsStream()) stream.Write(pixels);
@@ -80,7 +75,9 @@ internal sealed partial class ScreenPicker : Window
         AddHandlers();
         Content = surface;
 
+        // Full screen is on the screen where the window is. A window without a border still has an edge of some pixels.
         AppWindow.MoveAndResize(bounds);
+        AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         Activate();
         Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
         surface.Loaded += (_, _) => surface.Focus(FocusState.Programmatic);

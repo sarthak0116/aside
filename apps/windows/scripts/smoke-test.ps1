@@ -12,7 +12,7 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 public struct Rect { public int Left, Top, Right, Bottom; }
 '@
@@ -58,8 +58,9 @@ function Click-Box($window) {
 }
 
 function Move-Mouse([int] $x, [int] $y) {
-    [void][Smoke.Win]::SetCursorPos($x, $y)
-    Start-Sleep -Milliseconds 200
+    [void][Smoke.Win]::SetCursorPos($x - 1, $y)
+    [Smoke.Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
 }
 
 # What a screen reader finds in the box.
