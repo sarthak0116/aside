@@ -2,7 +2,7 @@
 
 A small floating box for Windows 11. Press a shortcut, ask Claude a question, and read the answer in the same box.
 
-**Status:** first version. It can chat. Files, screenshots, the lens, speech, abilities, recent chats and settings are only in the macOS app so far.
+**Status:** first version. It can chat, also about files and screenshots. The lens, speech, abilities, recent chats and settings are only in the macOS app so far.
 
 ## Requirements
 
@@ -18,7 +18,12 @@ A small floating box for Windows 11. Press a shortcut, ask Claude a question, an
 | Shift+Enter | New line |
 | Ctrl+. | Stop the answer |
 | Ctrl+N | New chat |
+| Ctrl+O | Add files |
+| Ctrl+V | Paste text, files or an image |
+| Ctrl+Shift+S | Take a screenshot to ask about |
 | Esc | Hide the box |
+
+You can also drop files on the box. Images, PDFs and text files fit, up to five for each question. Aside reads them once and keeps them in memory only.
 
 Aside keeps running when the box is hidden. To quit, right-click its icon near the clock.
 

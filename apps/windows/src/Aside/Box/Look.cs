@@ -17,6 +17,12 @@ internal static class Look
         ("BorderBrush", "{ThemeResource CardStrokeColorDefaultBrush}"), ("BorderThickness", "1"),
         ("CornerRadius", "{ThemeResource ControlCornerRadius}"));
 
+    /// <summary>For text that floats over something else, without glass.</summary>
+    public static Style Flyout { get; } = Load("Border",
+        ("Background", "{ThemeResource SolidBackgroundFillColorBaseBrush}"),
+        ("BorderBrush", "{ThemeResource SurfaceStrokeColorFlyoutBrush}"), ("BorderThickness", "1"),
+        ("CornerRadius", "{ThemeResource OverlayCornerRadius}"));
+
     public static Style Secondary { get; } = Load("TextBlock",
         ("Foreground", "{ThemeResource TextFillColorSecondaryBrush}"), ("TextWrapping", "Wrap"));
 

@@ -12,9 +12,10 @@ public abstract record Problem
     public sealed record Other(string Message) : Problem;
 }
 
-public sealed class Turn(string question)
+public sealed class Turn(string question, IReadOnlyList<Attachment>? attachments = null)
 {
     public string Question { get; } = question;
+    public IReadOnlyList<Attachment> Attachments { get; } = attachments ?? [];
     public string Answer { get; internal set; } = "";
     public Problem? Problem { get; internal set; }
     public bool WasStopped { get; internal set; }
@@ -27,6 +28,7 @@ public enum Activity { None, Searching, Reading }
 public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude = null)
 {
     private readonly List<Turn> turns = [];
+    private readonly List<Attachment> attachments = [];
     private readonly Func<string?> findClaude = findClaude ?? (() => ClaudeLocator.Find());
     /// <summary>The links the user wrote since Aside started.</summary>
     private readonly HashSet<string> userLinks = [];
@@ -41,6 +43,8 @@ public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude 
     public event Action? Changed;
 
     public IReadOnlyList<Turn> Turns => turns;
+    /// <summary>These go with the next question.</summary>
+    public IReadOnlyList<Attachment> Attachments => attachments;
     public bool IsAnswering { get; private set; }
     public Activity Activity { get; private set; }
 
@@ -64,17 +68,41 @@ public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude 
         if (process is null) Start();
     }
 
+    /// <exception cref="Refusal">There is no room for it.</exception>
+    public void Add(Attachment attachment)
+    {
+        if (attachments.Count == Attachment.CountLimit) throw new Refusal($"Only {Attachment.CountLimit} files fit in one question.");
+        if (attachments.Append(attachment).Sum(file => file.Text?.Length ?? 0) > Attachment.CharacterLimit)
+            throw new Refusal($"{attachment.ShortName} doesn't fit. All files together can have up to {Attachment.CharacterLimit:N0} characters.");
+        if (attachments.Append(attachment).Sum(file => file.PageCount) > Attachment.PageLimit)
+            throw new Refusal($"{attachment.ShortName} doesn't fit. All files together can have up to {Attachment.PageLimit} pages.");
+        attachments.Add(attachment);
+        Changed?.Invoke();
+    }
+
+    public void Remove(Attachment attachment)
+    {
+        attachments.Remove(attachment);
+        Changed?.Invoke();
+    }
+
     public void Send(string text)
     {
-        var question = text.Trim();
-        if (question.Length == 0 || IsAnswering) return;
+        if (string.IsNullOrWhiteSpace(text) || IsAnswering) return;
+        Attachment[] files = [.. attachments];
+        attachments.Clear();
+        Ask(text.Trim(), files);
+    }
+
+    private void Ask(string question, IReadOnlyList<Attachment> files)
+    {
         RememberLinks(question);
         // A process started while logged out does not notice a later login.
         if (turns.LastOrDefault()?.Problem is Problem.LoggedOut) Quit();
         Prepare();
 
         var reminder = needsReminder ? Reminder(turns) : "";
-        var turn = new Turn(question);
+        var turn = new Turn(question, files);
         turns.Add(turn);
         if (process is null)
         {
@@ -84,7 +112,7 @@ public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude 
         {
             IsAnswering = true;
             unfinished++;
-            process.Ask(Clock(DateTimeOffset.Now, TimeZoneInfo.Local) + reminder + question);
+            process.Ask(Clock(DateTimeOffset.Now, TimeZoneInfo.Local) + reminder + question, files);
             needsReminder = false;
         }
         Changed?.Invoke();
@@ -97,7 +125,7 @@ public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude 
         turns.Remove(last);
         // A new process does not know the old answer, so it cannot repeat it or refer to it.
         Quit();
-        Send(last.Question);
+        Ask(last.Question, last.Attachments);
     }
 
     /// <summary>Stops the answer and keeps what has arrived.</summary>
@@ -113,6 +141,7 @@ public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude 
     {
         Quit();
         turns.Clear();
+        attachments.Clear();
         Start();
         Changed?.Invoke();
     }
@@ -226,12 +255,23 @@ public sealed partial class Chat(Action<Action> post, Func<string?>? findClaude 
         var count = 0;
         foreach (var turn in turns.Reverse().Where(turn => turn.Answer.Length > 0))
         {
-            var part = $"Me: {turn.Question}\n\nYou: {turn.Answer}";
+            // The text of a long file must not push out the chat itself.
+            var part = new[] { Recap(turn, withText: true), Recap(turn, withText: false) }.FirstOrDefault(part => count + part.Length <= limit);
+            if (part is null) break;
             count += part.Length;
-            if (count > limit) break;
             parts.Insert(0, part);
         }
         return parts.Count == 0 ? "" : $"This is our chat so far:\n\n<chat>\n{string.Join("\n\n", parts)}\n</chat>\n\nMy next message:\n\n";
+    }
+
+    /// <summary>PDFs and images are not sent again, because that would be slow. Without a note claude would guess what they showed.</summary>
+    private static string Recap(Turn turn, bool withText)
+    {
+        var kept = turn.Attachments.Where(file => withText && file.Text is not null).ToList();
+        var missing = string.Join(", ", turn.Attachments.Except(kept).Select(file => file.Name ?? "an image"));
+        var note = missing.Length == 0 ? "" : $"(I sent this with files that are no longer available: {missing}.) ";
+        var texts = string.Concat(kept.Select(file => $"I added the file {file.Name}:\n\n<file>\n{file.Text}\n</file>\n\n"));
+        return $"Me: {note}{texts}{turn.Question}\n\nYou: {turn.Answer}";
     }
 
     /// <summary>

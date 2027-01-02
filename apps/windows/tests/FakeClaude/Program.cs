@@ -39,8 +39,14 @@ while (Console.ReadLine() is { } line)
         continue;
     }
 
-    var question = message["message"]!["content"]!.ToString();
+    var content = message["message"]!["content"]!.AsArray();
+    var question = content[^1]!["text"]!.ToString();
     if (question.Contains("our chat so far")) { Text("reminded"); Result(); }
+    else if (question.Contains("which files"))
+    {
+        Text(string.Join(", ", content.SkipLast(1).Select(file => $"{file!["type"]} {file["title"]} {file["source"]!["media_type"]}")));
+        Result();
+    }
     else if (question.Contains("hang")) Text("partial");
     else if (question.Contains("which model")) { Text(startModel); Result(); }
     else if (question.Contains("echo")) { Text(question[question.IndexOf("echo", StringComparison.Ordinal)..]); Result(); }
