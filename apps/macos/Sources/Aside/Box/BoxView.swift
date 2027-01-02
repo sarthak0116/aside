@@ -204,7 +204,8 @@ struct BoxView: View {
                         isLast: turn.id == chat.turns.last?.id,
                         flight: turn.id == chat.turns.last?.id ? state.flight : Flight(),
                         copier: state.copier,
-                        onRetry: chat.retry
+                        onRetry: chat.retry,
+                        onBringBack: turn.id == chat.turns.last?.id && chat.older != nil ? chat.bringBackOlder : nil
                     )
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(Self.conversationSpace)).minY }) {
                         if turn.id == chat.turns.last?.id { reader.turnTop = $0 }

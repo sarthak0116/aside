@@ -517,6 +517,45 @@ struct ChatTests {
         #expect(chat.replaced == nil)
     }
 
+    @Test func theAnswerBeforeARetryComesBack() async throws {
+        let chat = try makeChat()
+        chat.send("which model")
+        try await wait { !chat.isAnswering }
+        #expect(chat.older == nil)
+        chat.model = .opus
+        chat.retry()
+        // Not while the new answer arrives.
+        chat.bringBackOlder()
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["opus"])
+        chat.bringBackOlder()
+        #expect(chat.turns.map(\.answer) == ["sonnet"])
+        chat.bringBackOlder()
+        #expect(chat.turns.map(\.answer) == ["opus"])
+        chat.bringBackOlder()
+        // The next process has to hear the answer that it did not give itself.
+        chat.send("next")
+        #expect(chat.older == nil)
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["sonnet", "reminded"])
+    }
+
+    @Test func aFailedRetryKeepsTheAnswerBeforeThat() async throws {
+        let chat = try makeChat()
+        chat.send("which model")
+        try await wait { !chat.isAnswering }
+        chat.model = .opus
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        chat.model = .haiku
+        chat.retry()
+        try await wait { !chat.isAnswering }
+        #expect(chat.turns.map(\.answer) == ["opus"])
+        #expect(chat.older?.answer == "sonnet")
+        chat.startNewChat()
+        #expect(chat.older == nil)
+    }
+
     @Test func aSilentRetryKeepsTheOldAnswerForTheNextOne() async throws {
         let chat = try makeChat(slowDelay: 0.2)
         chat.send("only sonnet")

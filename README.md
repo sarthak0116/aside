@@ -54,7 +54,7 @@ The first time, a short tour shows what Aside can do. To see it again, choose Sh
 | Down Arrow | Copy the result or open the chat that Aside offers above the input |
 | Up Arrow in an empty box | Edit your last question and ask it again |
 
-You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one.
+You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one. The same happens when you press Try Again. To get the old answer back, press the curved arrow beside Try Again, before you ask the next question.
 
 To resize the box, drag its edges or corners. Hold Option to move the opposite edge too. Aside remembers the size. Until you change the height, the box fits its chat. To go back to that, press Reset in Settings.
 
