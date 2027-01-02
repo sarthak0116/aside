@@ -17,7 +17,7 @@ When a picture says more than text, Claude makes a small interface for the task:
 - macOS 26 or later
 - [Claude Code](https://code.claude.com), installed and logged in
 
-Windows and Linux versions are planned.
+A Windows version is being built in [apps/windows](apps/windows/README.md). A Linux version is planned.
 
 ## Install
 
