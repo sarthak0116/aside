@@ -88,6 +88,7 @@ struct EarlyQuestionTests {
         defer { chat.quit() }
         submit("build")
         try await wait { !chat.requests.isEmpty }
+        #expect(controller.missedAnswer.waiting == .request)
         controller.allowRequest()
         #expect(!chat.requests.isEmpty)
         controller.allowRequest(at: CACurrentMediaTime() + 1.1)

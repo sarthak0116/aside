@@ -44,13 +44,13 @@ struct MissedAnswerTests {
     }
 
     @Test(arguments: ["hello", "crash"]) func waitsUntilTheBoxOpens(question: String) async throws {
-        #expect(!missed.isWaiting)
+        #expect(missed.waiting == nil)
         try await ask(question)
-        #expect(missed.isWaiting)
+        #expect(missed.waiting == .answer)
         window.orderFrontRegardless()
-        #expect(!missed.isWaiting)
+        #expect(missed.waiting == nil)
         window.orderOut(nil)
-        #expect(!missed.isWaiting)
+        #expect(missed.waiting == nil)
     }
 
     @Test func ignoresAnAnswerTheUserSaw() async throws {
@@ -60,25 +60,26 @@ struct MissedAnswerTests {
         // An idle `claude` that quits is not a new answer.
         chat.quit()
         try await Task.sleep(for: .milliseconds(20))
-        #expect(!missed.isWaiting)
+        #expect(missed.waiting == nil)
     }
 
     @Test func ignoresAnAnswerTheUserEnded() async throws {
         chat.send("hang")
         chat.stop(shownCount: 0)
         try await Task.sleep(for: .milliseconds(20))
-        #expect(!missed.isWaiting)
+        #expect(missed.waiting == nil)
         chat.send("hang")
         chat.startNewChat()
         try await Task.sleep(for: .milliseconds(20))
-        #expect(!missed.isWaiting)
+        #expect(missed.waiting == nil)
     }
 
     @Test func iconKeepsItsSizeAndSuitsEveryMenuBar() {
-        let plain = NSImage.statusIcon(hasDot: false), dotted = NSImage.statusIcon(hasDot: true)
-        #expect(plain.isTemplate && dotted.isTemplate)
-        #expect(plain.size == dotted.size)
+        let plain = NSImage.statusIcon(waiting: nil), dotted = NSImage.statusIcon(waiting: .answer), asking = NSImage.statusIcon(waiting: .request)
+        #expect(plain.isTemplate && dotted.isTemplate && asking.isTemplate)
+        #expect(plain.size == dotted.size && plain.size == asking.size)
         #expect(plain.accessibilityDescription == "Aside")
         #expect(dotted.accessibilityDescription == "Aside, new answer")
+        #expect(asking.accessibilityDescription == "Aside, Claude needs your permission")
     }
 }

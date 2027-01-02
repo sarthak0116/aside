@@ -333,7 +333,7 @@ final class BoxController {
         }
         if !panel.isVisible { requestShownAt = CACurrentMediaTime() }
         // Opening the box clears this.
-        let missedAnswer = missedAnswer.isWaiting
+        let missedAnswer = missedAnswer.waiting != nil
         panel.open()
         steps.close()
         tour.close()

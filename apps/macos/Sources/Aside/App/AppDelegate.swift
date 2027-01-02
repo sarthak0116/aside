@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
-        box.missedAnswer.$isWaiting.sink { [statusItem] in statusItem.button?.image = .statusIcon(hasDot: $0) }
+        box.missedAnswer.$waiting.sink { [statusItem] in statusItem.button?.image = .statusIcon(waiting: $0) }
             .store(in: &subscriptions)
         let menu = NSMenu()
         menu.delegate = self
