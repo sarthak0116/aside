@@ -21,12 +21,12 @@ struct TourTests {
         let returnKey: UInt16 = 36, escape: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124
         try press(left, in: panel)
         #expect(tour.index == 0)
-        try press(right, in: panel)
-        try press(returnKey, in: panel)
-        #expect(tour.index == 2)
         try press(returnKey, in: panel, isRepeat: true)
-        try press(left, in: panel)
+        #expect(tour.index == 0)
+        try press(returnKey, in: panel)
         #expect(tour.index == 1)
+        try press(left, in: panel)
+        #expect(tour.index == 0)
         while !tour.isLast { try press(right, in: panel) }
         // Only Return and the button finish the tour, so an arrow too many does not close it.
         try press(right, in: panel)
@@ -45,8 +45,13 @@ struct TourTests {
         #expect(TourView.keys(of: try #require(Shortcut(text: "cmd+k"))) == ["⌘", "K"])
     }
 
+    @Test func saysFirstThatClaudeCodeIsMissing() {
+        #expect(!TourPage.all(shortcut: .standard).flatMap(\.items).contains { $0.hasDownload })
+        #expect(TourPage.all(shortcut: .standard, hasClaude: false)[0].items.contains { $0.hasDownload })
+    }
+
     @Test func everySymbolExists() {
-        for item in TourPage.all(shortcut: .standard).flatMap(\.items) {
+        for item in [true, false].flatMap({ TourPage.all(shortcut: .standard, hasClaude: $0) }).flatMap(\.items) {
             #expect(NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil) != nil, "\(item.symbol)")
         }
     }

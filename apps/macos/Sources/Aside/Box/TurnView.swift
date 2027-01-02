@@ -300,7 +300,7 @@ private struct ProblemView: View {
     private func act() {
         switch problem {
         case .notInstalled:
-            NSWorkspace.shared.open(URL(string: "https://code.claude.com")!)
+            NSWorkspace.shared.open(ClaudeLocator.website)
         case .loggedOut:
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
         default:
