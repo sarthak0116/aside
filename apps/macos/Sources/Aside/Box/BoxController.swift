@@ -41,6 +41,15 @@ final class BoxController {
     /// The size the user chose. The box is smaller on a screen that is too small for it.
     private var width = AsideCore.Settings().width
     private var height = AsideCore.Settings().height
+    /// How far the user has moved the box from its usual place, above the middle of the Dock.
+    private var offset = CGPoint.zero
+    /// The offset when the settings last changed.
+    private var savedOffset = CGPoint.zero
+    /// Gets the new offset when the user has moved the box.
+    var onMove: (CGPoint) -> Void = { _ in }
+    /// Tells a move by the user from one by Aside.
+    var isMousePressed: () -> Bool = { NSEvent.pressedMouseButtons & 1 == 1 }
+    private var pendingMove: DispatchWorkItem?
     private var isTakingScreenshot = false
     /// The box when the user started to resize it.
     private var resizeStart: NSRect?
@@ -120,6 +129,10 @@ final class BoxController {
             // Resizing during SwiftUI's layout pass can leave the panel at an outdated height.
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.resize(to: $0) }
+        NotificationCenter.default.publisher(for: NSWindow.didMoveNotification, object: panel).sink { [weak self] _ in
+            guard let self, panel.isVisible, resizeStart == nil, isMousePressed() else { return }
+            rememberPlaceSoon()
+        }.store(in: &subscriptions)
         for edge in panel.addEdges() {
             edge.onStart = { [weak self] in self?.resizeStart = self?.panel.box }
             edge.onDrag = { [weak self, unowned edge] in self?.resize(with: edge, by: $0, movesBoth: $1) }
@@ -139,7 +152,39 @@ final class BoxController {
         peel.hidesInScreenshots = settings.hideInScreenshots
         if settings.hideInScreenshots { windows.forEach { $0.sharingType = .none } }
         (width, height) = (settings.width, settings.height)
-        if let area = (panel.screen ?? NSScreen.main)?.visibleFrame { fit(in: area) }
+        guard let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        fit(in: area)
+        let new = CGPoint(x: settings.x, y: settings.y)
+        // Not `offset`, which is newer than the settings just after the user resized the box.
+        guard new != savedOffset else { return }
+        (savedOffset, offset) = (new, new)
+        panel.box.origin = Self.origin(of: panel.box.size, movedBy: offset, in: area)
+    }
+
+    /// Waits until the user lets go of the box.
+    private func rememberPlaceSoon() {
+        pendingMove?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if isMousePressed() { rememberPlaceSoon() } else { rememberPlace() }
+        }
+        pendingMove = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+    }
+
+    private func rememberPlace() {
+        let box = panel.box
+        guard let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        offset = CGPoint(x: (box.midX - area.midX).rounded(), y: (box.minY - area.minY - Self.gap).rounded())
+        onMove(offset)
+    }
+
+    /// Where the box opens: above the middle of the Dock, or as far from there as the user moved it. Always on the screen.
+    static func origin(of size: NSSize, movedBy offset: CGPoint, in area: NSRect) -> NSPoint {
+        NSPoint(
+            x: max(area.minX, min(area.midX - size.width / 2 + offset.x, area.maxX - size.width)),
+            y: max(area.minY, min(area.minY + gap + offset.y, area.maxY - size.height))
+        )
     }
 
     /// Gives the box the size the user chose, or what fits on the screen. Its middle stays where it is.
@@ -210,6 +255,8 @@ final class BoxController {
             if height < AsideCore.Settings.heights.lowerBound { height = 0 }
             state.height = height
             onResize(width, height)
+            // One edge stayed still, so the middle of the box has moved.
+            rememberPlace()
         }
     }
 
@@ -430,10 +477,7 @@ final class BoxController {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
         fit(in: area)
-        panel.box.origin = NSPoint(
-            x: area.midX - panel.box.width / 2,
-            y: area.minY + Self.gap
-        )
+        panel.box.origin = Self.origin(of: panel.box.size, movedBy: offset, in: area)
     }
 
     private func resize(to height: CGFloat) {

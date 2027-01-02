@@ -56,7 +56,7 @@ The first time, a short tour shows what Aside can do. To see it again, choose Sh
 
 You can also edit your last question with the pencil that appears when you point at it. The new answer replaces the old one. The same happens when you press Try Again. To get the old answer back, press the curved arrow beside Try Again, before you ask the next question.
 
-To resize the box, drag its edges or corners. Hold Option to move the opposite edge too. Aside remembers the size. Until you change the height, the box fits its chat. To go back to that, press Reset in Settings.
+To resize the box, drag its edges or corners. Hold Option to move the opposite edge too. Aside remembers the size. Until you change the height, the box fits its chat. To move the box, drag its background. It opens in that place again, on every screen. To go back to the usual size and place, press Reset in Settings.
 
 To change the shortcut, the model, the text size and more, or to start Aside at login, choose Settings from the menu bar icon. See [Settings](docs/settings.md).
 

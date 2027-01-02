@@ -70,6 +70,7 @@ struct SettingsView: View {
     @ObservedObject var abilities: AbilityStore
 
     private let standard = AsideCore.Settings()
+    private static let sizeAndPlace: [KeyPath<AsideCore.Settings, Double>] = [\.width, \.height, \.x, \.y]
 
     func binding<Value>(_ path: WritableKeyPath<AsideCore.Settings, Value>) -> Binding<Value> {
         Binding(get: { store.settings[keyPath: path] }, set: { value in store.update { $0[keyPath: path] = value } })
@@ -161,9 +162,9 @@ struct SettingsView: View {
                         Text("Solid")
                     }
                     Toggle("Typing animation", isOn: binding(\.typingAnimation))
-                    LabeledContent("Box size") {
-                        Button("Reset") { store.update { ($0.width, $0.height) = (standard.width, standard.height) } }
-                            .disabled(store.settings.width == standard.width && store.settings.height == standard.height)
+                    LabeledContent("Box size and place") {
+                        Button("Reset") { store.update { ($0.width, $0.height, $0.x, $0.y) = (standard.width, standard.height, standard.x, standard.y) } }
+                            .disabled(Self.sizeAndPlace.allSatisfy { store.settings[keyPath: $0] == standard[keyPath: $0] })
                     }
                 }
                 Section {
