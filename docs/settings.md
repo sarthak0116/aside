@@ -19,7 +19,9 @@ Changes apply as soon as you save, and the settings window shows them. Changes m
   "shortcut": "option+shift+space",
   "textSize": 13,
   "typingAnimation": true,
-  "width": 520
+  "width": 520,
+  "x": 0,
+  "y": 0
 }
 ```
 
@@ -35,5 +37,6 @@ Changes apply as soon as you save, and the settings window shows them. Changes m
 | `textSize` | `11` to `20`. In the box, press Cmd and `+`, `-` or `0` | `13` |
 | `typingAnimation` | `true` types answers out, `false` shows text as it arrives | `true` |
 | `width` | `360` to `2000`. You can also drag the left or right edge of the box | `520` |
+| `x`, `y` | How far the box is to the right of its usual place and above it, in points, from `-10000` to `10000`. You can also drag the box. It always opens on the screen | `0` |
 
 If the file has a mistake, Aside tells you what is wrong and keeps using the last working value. Until you fix it, the settings window cannot change the settings in the file, so nothing you wrote is lost.

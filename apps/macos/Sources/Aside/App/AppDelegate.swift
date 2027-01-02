@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         box.onResize = { [store] width, height in
             store.update { ($0.width, $0.height) = (width, height) }
         }
+        box.onMove = { [store] offset in store.update { ($0.x, $0.y) = (offset.x, offset.y) } }
 
         // Published values arrive before they are stored, so wait for the next turn of the main queue.
         store.$settings.receive(on: DispatchQueue.main).sink { [weak self] in self?.apply($0) }

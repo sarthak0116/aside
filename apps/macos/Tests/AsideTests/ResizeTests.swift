@@ -191,6 +191,51 @@ struct ResizeTests {
         #expect(panel.box.maxY == 700)
     }
 
+    @Test func theBoxOpensWhereTheUserMovedIt() async throws {
+        let controller = BoxController(chat: Chat(findClaude: { nil })), panel = controller.panel
+        defer { controller.hide() }
+        var moves: [CGPoint] = [], isPressed = false
+        controller.onMove = { [unowned controller] in
+            moves.append($0)
+            var settings = AsideCore.Settings()
+            (settings.x, settings.y) = ($0.x, $0.y)
+            controller.apply(settings)
+        }
+        controller.isMousePressed = { isPressed }
+        panel.alphaValue = 0
+        // The box gets its height before it opens, as after a launch.
+        try await Task.sleep(for: .milliseconds(300))
+        controller.show()
+        try await Task.sleep(for: .seconds(Motion.settle))
+        let usual = panel.box.origin
+        // Aside itself moves the box too, which is not for the next time.
+        panel.box.origin.x += 5
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(moves.isEmpty)
+        isPressed = true
+        panel.box.origin = NSPoint(x: usual.x + 40, y: usual.y + 60)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(moves.isEmpty)
+        isPressed = false
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(moves == [CGPoint(x: 40, y: 60)])
+        controller.hide()
+        panel.box.origin = .zero
+        controller.show()
+        #expect(panel.box.origin == NSPoint(x: usual.x + 40, y: usual.y + 60))
+        // Reset in Settings.
+        controller.apply(AsideCore.Settings())
+        #expect(panel.box.origin == usual)
+    }
+
+    @Test func theBoxOpensOnTheScreenAlsoIfItIsSmaller() {
+        let area = NSRect(x: 100, y: 50, width: 1000, height: 600), size = NSSize(width: 500, height: 300)
+        func origin(_ x: Double, _ y: Double) -> NSPoint { BoxController.origin(of: size, movedBy: CGPoint(x: x, y: y), in: area) }
+        #expect(origin(0, 0) == NSPoint(x: 350, y: 62))
+        #expect(origin(900, 900) == NSPoint(x: 600, y: 350))
+        #expect(origin(-900, -900) == NSPoint(x: 100, y: 50))
+    }
+
     @Test func theBoxHasTheChosenHeightOrFitsItsChat() {
         func height(_ chosen: CGFloat, conversation: CGFloat, composer: CGFloat = 45) -> CGFloat {
             BoxController.boxHeight(chosen: chosen, composer: composer, conversation: conversation)

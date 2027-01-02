@@ -23,6 +23,11 @@ public struct Settings: Equatable {
     public static let widths = 360.0...2000.0
     /// The width of the box in points.
     public var width = 520.0
+    public static let offsets = -10_000.0...10_000.0
+    /// How far the box is to the right of its usual place, in points.
+    public var x = 0.0
+    /// How far the box is above its usual place, in points.
+    public var y = 0.0
 
     public init() {}
 
@@ -33,6 +38,7 @@ public struct Settings: Equatable {
             "glassTint": decimal(glassTint), "height": decimal(height), "hideInScreenshots": hideInScreenshots,
             "instructions": instructions, "model": model.rawValue, "saveChats": saveChats, "shortcut": shortcut.text,
             "textSize": decimal(textSize), "typingAnimation": typingAnimation, "width": decimal(width),
+            "x": decimal(x), "y": decimal(y),
         ]
     }
 
@@ -75,6 +81,8 @@ public struct Settings: Equatable {
         read("textSize", into: \.textSize, expected: "a number from 11 to 20") { number($0, in: textSizes) }
         read("typingAnimation", into: \.typingAnimation, expected: "true or false", convert: bool)
         read("width", into: \.width, expected: "a number from 360 to 2000") { number($0, in: widths) }
+        read("x", into: \.x, expected: "a number from -10000 to 10000") { number($0, in: offsets) }
+        read("y", into: \.y, expected: "a number from -10000 to 10000") { number($0, in: offsets) }
         return (settings, problems)
     }
 
