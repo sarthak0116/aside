@@ -125,7 +125,8 @@ final class SymbolView: NSView {
         layer.contentsScale = scale
         layer.contents = pictures.last
         layer.removeAnimation(forKey: "loop")
-        orb.opacity = pictures.isEmpty ? 1 : 0
+        // Paler when Claude is done, so it does not look like one of the buttons beside it.
+        orb.opacity = !pictures.isEmpty ? 0 : status == nil ? 0.4 : 1
         if pictures.isEmpty, status != nil, !reduceMotion { orb.flow() } else { orb.rest() }
         guard !reduceMotion, !pictures.isEmpty else { return }
 

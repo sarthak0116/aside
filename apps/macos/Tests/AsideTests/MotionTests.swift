@@ -149,9 +149,10 @@ struct SymbolTests {
         symbol.play(reduceMotion: true)
         #expect(!symbol.orb.isFlowing)
         symbol.play(reduceMotion: false)
+        #expect(symbol.orb.opacity == 1)
         symbol.show(nil, size: 13)
         #expect(!symbol.orb.isFlowing)
-        #expect(symbol.orb.opacity == 1)
+        #expect(symbol.orb.opacity > 0 && symbol.orb.opacity < 1)
     }
 
     @Test func theEarthTakesThePlaceOfTheOrb() {
