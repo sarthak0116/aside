@@ -263,7 +263,7 @@ struct BoxView: View {
 
     private func status(of turn: Turn) -> Status? {
         if turn.wasStopped { return .stopped }
-        guard chat.isAnswering, turn.id == chat.turns.last?.id else { return nil }
+        guard chat.isAnswering || isTyping, turn.id == chat.turns.last?.id else { return nil }
         switch chat.activity {
         case .searching: return .searching
         case .reading: return .reading
@@ -272,7 +272,7 @@ struct BoxView: View {
         case nil: break
         }
         // An answer can start with a formula, which is not shown before all of it is there.
-        return turn.answer.isEmpty || typewriter.shownCount == 0 ? .thinking : nil
+        return turn.answer.isEmpty || typewriter.shownCount == 0 ? .thinking : .writing
     }
 
     private var composer: some View {

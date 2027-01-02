@@ -47,6 +47,24 @@ struct SteadyTextTests {
         }
     }
 
+    @Test(arguments: [13.0, 20.0]) func answerKeepsItsHeightWhenItIsDone(textSize: Double) {
+        func height(_ status: Status?, answer: String = "Hello.") -> CGFloat {
+            NSHostingView(rootView: turnView(status, answer: answer, textSize: textSize).frame(width: 400)).fittingSize.height
+        }
+        #expect(height(.writing) == height(nil))
+        #expect(height(.writing) == height(.searching))
+    }
+
+    private func turnView(_ status: Status?, answer: String, textSize: Double) -> TurnView {
+        var turn = Turn(question: "Hi")
+        turn.answer = answer
+        return TurnView(
+            turn: turn, onFollow: { _ in }, onEdit: {}, answer: answer, status: status, request: nil, shownCode: ShownCode(),
+            onAnswer: { _, _ in }, onAsk: nil, onPeel: { _, _ in }, original: nil, rewrites: Rewrites(), onSwapIn: nil, isSlow: false,
+            textSize: textSize, formulaWidth: 300, isFinished: status == nil, isLast: true, flight: Flight(), copier: state.copier, onRetry: {}
+        )
+    }
+
     @Test func playerSliderKeepsItsWidth() async throws {
         let player = PlayerState(try JSONDecoder().decode(Player.self, from: Data(#"""
             {"code":"a","script":"function run(x, show) { for (let i = 0; i < 24; i++) show({line: 1, note: 'Note', array: [1]}); }"}
