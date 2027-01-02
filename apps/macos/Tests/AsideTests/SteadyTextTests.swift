@@ -35,7 +35,7 @@ struct SteadyTextTests {
     @Test(arguments: [13.0, 20.0]) func modelButtonKeepsItsPlace(textSize: Double) async throws {
         let chat = Chat(findClaude: { nil }), menu = ModelMenu(chat: chat)
         state.textSize = textSize
-        let view = BoxView(chat: chat, state: state, typewriter: Typewriter(), reader: state.reader, menu: menu, voice: Voice(), onNewChat: {}, onStop: {})
+        let view = BoxView(chat: chat, state: state, typewriter: Typewriter(), reader: state.reader, menu: menu, voice: Voice(), find: Find(), onNewChat: {}, onStop: {})
         let window = try await show(view, width: 420, height: 60)
         defer { window.orderOut(nil) }
         let first = menu.button

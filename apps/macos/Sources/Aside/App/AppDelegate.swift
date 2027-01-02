@@ -128,8 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if let id = item.representedObject as? UUID { openChat(id) }
     }
 
+    /// Without a chat in front, Cmd+F looks in all of them.
+    @objc private func findInChat() { if !box.findInChat() { searchChats() } }
+
     @objc private func searchChats() {
-        // Cmd+F also works while a dialog is open.
+        // Its keys also work while a dialog is open.
         guard NSApp.modalWindow == nil else { return }
         chatsWindow.open()
         box.tour.close()
@@ -273,7 +276,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // The capital S means Cmd+Shift+S.
         menu.addItem(withTitle: "Take Screenshot", action: #selector(takeScreenshot), keyEquivalent: "S").target = self
         menu.addItem(withTitle: "Open a Lens", action: #selector(openLens), keyEquivalent: "l").target = self
-        menu.addItem(withTitle: "Search Chats…", action: #selector(searchChats), keyEquivalent: "f").target = self
+        menu.addItem(withTitle: "Find in This Chat", action: #selector(findInChat), keyEquivalent: "f").target = self
+        // The capital F means Cmd+Shift+F.
+        menu.addItem(withTitle: "Search Chats…", action: #selector(searchChats), keyEquivalent: "F").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         // Cmd+= is the same key as Cmd++ without Shift.

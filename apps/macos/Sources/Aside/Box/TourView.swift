@@ -39,7 +39,7 @@ struct TourPage {
                     TourItem(symbol: "text.quote", name: "Ask about selected text", text: "Right-click it in any app and choose Services > Ask Aside."),
                     TourItem(symbol: "camera.viewfinder", name: "Ask about your screen", text: "Drag over the part you mean. For files, press the + button.", keys: "⇧⌘S"),
                     TourItem(symbol: "mic", name: "Speak", text: "Hold the space bar, talk, and let go.", keys: "Hold Space"),
-                    TourItem(symbol: "clock", name: "Find an old chat", text: "Aside keeps your last 200 chats on this Mac.", keys: "⌘F"),
+                    TourItem(symbol: "clock", name: "Find an old chat", text: "Aside keeps your last 200 chats on this Mac.", keys: "⇧⌘F"),
                     TourItem(symbol: "wand.and.stars", name: "Teach it more", text: "Ask “What's on my calendar today?”. Claude builds the ability, and you decide if it may."),
                 ]
             ),

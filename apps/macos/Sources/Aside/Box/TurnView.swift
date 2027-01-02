@@ -45,7 +45,7 @@ struct TurnView: View {
                     .padding(.leading, 80)
                     .padding(.bottom, -4)
             }
-            Text(turn.question)
+            Marked(text: AttributedString(turn.question)) { Text($0) }
                 // Text that can be selected ignores a label of its own.
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("You asked: \(turn.question)")
@@ -57,45 +57,9 @@ struct TurnView: View {
                 .modifier(FlightGlass(animatableData: flight.progress))
                 .modifier(flight)
                 .modifier(EditableQuestion(isEditable: isLast && isFinished, onEdit: onEdit))
+                .modifier(FindPlace(id: Find.place(of: turn)))
             ForEach(Array(AnswerBlock.parse(answer).enumerated()), id: \.offset) { index, block in
-                switch block {
-                case .text(let text):
-                    AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
-                // This may become a drawing, so do not show an empty code block first.
-                case .code(let language, "") where ["svg", "panel", "rewrite"].contains { $0.hasPrefix(language) }: EmptyView()
-                case .list(let items):
-                    ListView(items: items, textSize: textSize, formulaWidth: formulaWidth)
-                case .table(let rows):
-                    TableView(rows: rows, textSize: textSize, formulaWidth: formulaWidth)
-                case .quote(let text):
-                    AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
-                        .padding(.leading, 12)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(Color(nsColor: .labelColor).opacity(0.25)).frame(width: 3)
-                        }
-                case .rule:
-                    Color(nsColor: .separatorColor).frame(height: 1).padding(.vertical, 4)
-                case .code(let language, let code):
-                    CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
-                case .math(let latex):
-                    FormulaView(latex: latex, textSize: textSize)
-                case .rewrite(let text, let isComplete):
-                    RedlineView(
-                        text: text, original: original, isComplete: isComplete, isFinished: isFinished && answer == turn.answer,
-                        isLast: isLast, textSize: textSize, id: Rewrites.id(of: turn, at: index), rewrites: rewrites, copier: copier,
-                        onSwapIn: onSwapIn.map { swapIn in { swapIn(index, text) } }
-                    )
-                case .panel(let json, let isComplete):
-                    PanelView(
-                        json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk,
-                        onPeel: onPeel
-                    )
-                case .drawing(let svg, let isComplete):
-                    DrawingView(
-                        svg: isComplete ? svg : nil, isFinished: isFinished && answer == turn.answer,
-                        textSize: textSize, id: "\(turn.id)-\(index)", copier: copier
-                    )
-                }
+                view(of: block, at: index).modifier(FindPlace(id: Find.place(of: turn, block: index)))
             }
             if isSlow {
                 SlowView(textSize: textSize, onRetry: onRetry)
@@ -124,6 +88,47 @@ struct TurnView: View {
             }
         }
         .textSelection(.enabled)
+    }
+
+    @ViewBuilder private func view(of block: AnswerBlock, at index: Int) -> some View {
+        switch block {
+        case .text(let text):
+            AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
+        // This may become a drawing, so do not show an empty code block first.
+        case .code(let language, "") where ["svg", "panel", "rewrite"].contains { $0.hasPrefix(language) }: EmptyView()
+        case .list(let items):
+            ListView(items: items, textSize: textSize, formulaWidth: formulaWidth)
+        case .table(let rows):
+            TableView(rows: rows, textSize: textSize, formulaWidth: formulaWidth)
+        case .quote(let text):
+            AnswerText(text: text, textSize: textSize, formulaWidth: formulaWidth)
+                .padding(.leading, 12)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color(nsColor: .labelColor).opacity(0.25)).frame(width: 3)
+                }
+        case .rule:
+            Color(nsColor: .separatorColor).frame(height: 1).padding(.vertical, 4)
+        case .code(let language, let code):
+            CodeView(language: language, code: code, textSize: textSize, id: "\(turn.id)-\(index)", copier: copier)
+        case .math(let latex):
+            FormulaView(latex: latex, textSize: textSize)
+        case .rewrite(let text, let isComplete):
+            RedlineView(
+                text: text, original: original, isComplete: isComplete, isFinished: isFinished && answer == turn.answer,
+                isLast: isLast, textSize: textSize, id: Rewrites.id(of: turn, at: index), rewrites: rewrites, copier: copier,
+                onSwapIn: onSwapIn.map { swapIn in { swapIn(index, text) } }
+            )
+        case .panel(let json, let isComplete):
+            PanelView(
+                json: isComplete ? json : nil, isFinished: isFinished && answer == turn.answer, textSize: textSize, onAsk: onAsk,
+                onPeel: onPeel
+            )
+        case .drawing(let svg, let isComplete):
+            DrawingView(
+                svg: isComplete ? svg : nil, isFinished: isFinished && answer == turn.answer,
+                textSize: textSize, id: "\(turn.id)-\(index)", copier: copier
+            )
+        }
     }
 
     /// The orb stays in its place below the newest answer. Beside it is what Claude is doing, and then the buttons.

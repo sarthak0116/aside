@@ -82,7 +82,7 @@ struct BoxView: View {
     static let minConversationHeight: CGFloat = 60
     /// The row above a chat that holds the New Chat button.
     static let headerHeight: CGFloat = 34
-    private static let conversationSpace = "conversation"
+    static let conversationSpace = "conversation"
     static let space = "box"
     private static let topFade: CGFloat = 8
 
@@ -92,6 +92,7 @@ struct BoxView: View {
     @ObservedObject var reader: ReadingPosition
     @ObservedObject var menu: ModelMenu
     @ObservedObject var voice: Voice
+    @ObservedObject var find: Find
     let onNewChat: () -> Void
     let onStop: () -> Void
     @FocusState private var isInputFocused: Bool
@@ -161,6 +162,8 @@ struct BoxView: View {
         }
         .coordinateSpace(.named(Self.space))
         .environment(\.tips, state.tips)
+        .environment(\.find, find)
+        .environment(\.findText, find.text)
         .environment(\.openURL, Self.openWebPage)
     }
 
@@ -176,14 +179,17 @@ struct BoxView: View {
 
     /// A row of its own, because questions are on the right too and would scroll under the button.
     private var header: some View {
-        IconButton(symbol: "square.and.pencil", label: "New Chat", keys: "⌘N", action: onNewChat)
-            // As far from the round corner as the send button.
-            .padding(.trailing, 11)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .frame(height: Self.headerHeight, alignment: .bottom)
-            // New with the first question, like the line above the input.
-            .opacity(chat.turns.count == 1 ? state.flight.progress : 1)
-            .followsFlight(state.flight)
+        HStack(spacing: 4) {
+            if find.isOpen { FindBar(find: find, textSize: state.textSize).padding(.leading, 16).transition(.appearing) }
+            IconButton(symbol: "square.and.pencil", label: "New Chat", keys: "⌘N", action: onNewChat)
+        }
+        // As far from the round corner as the send button.
+        .padding(.trailing, 11)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .frame(height: Self.headerHeight, alignment: .bottom)
+        // New with the first question, like the line above the input.
+        .opacity(chat.turns.count == 1 ? state.flight.progress : 1)
+        .followsFlight(state.flight)
     }
 
     private var conversation: some View {

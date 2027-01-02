@@ -31,9 +31,14 @@ final class ReadingPosition: ObservableObject {
     func showMore() { page(by: 1) }
 
     /// Keeps one line in view, so the reader does not lose their place.
-    func page(by pages: CGFloat) {
+    func page(by pages: CGFloat) { scroll(to: visible.minY + pages * (visibleHeight - 32)) }
+
+    /// Puts a place in the chat in the middle.
+    func show(_ y: CGFloat) { scroll(to: y - visibleHeight / 2) }
+
+    private func scroll(to y: CGFloat) {
         isFollowing = false
-        let next = max(0, min(visible.minY + pages * (visibleHeight - 32), contentHeight - visibleHeight))
+        let next = max(0, min(y, contentHeight - visibleHeight))
         withAnimation(Motion.isReduced ? nil : Motion.scrolling) { position.scrollTo(y: next) }
     }
 
