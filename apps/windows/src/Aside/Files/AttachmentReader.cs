@@ -29,11 +29,11 @@ internal static class AttachmentReader
         if (data.Contains(StandardDataFormats.StorageItems))
             return (await data.GetStorageItemsAsync()).Select<IStorageItem, Func<Task<Attachment>>>(item => () => Read(item));
         var bitmap = await data.GetBitmapAsync();
-        return [async () =>
+        return Enumerable.Repeat(async () =>
         {
             using var stream = await bitmap.OpenReadAsync();
             return await ReadImage(null, stream);
-        }];
+        }, 1);
     }
 
     public static async Task<Attachment> Read(string path) => await Read(await StorageFile.GetFileFromPathAsync(path));

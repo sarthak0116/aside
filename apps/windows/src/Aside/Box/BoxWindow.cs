@@ -115,7 +115,7 @@ internal sealed partial class BoxWindow : Window
         isTakingScreenshot = false;
         ShowBox();
         if (bitmap is null) return;
-        await Attach(Task.FromResult<IEnumerable<Func<Task<Attachment>>>>([() => AttachmentReader.FromBitmap(null, bitmap)]));
+        await Attach(Task.FromResult(Enumerable.Repeat(() => AttachmentReader.FromBitmap(null, bitmap), 1)));
         bitmap.Dispose();
     }
 

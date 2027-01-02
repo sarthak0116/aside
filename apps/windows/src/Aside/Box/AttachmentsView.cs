@@ -25,7 +25,7 @@ internal sealed partial class AttachmentsView : StackPanel
     public void Show(IReadOnlyList<Attachment> attachments)
     {
         if (shown.SequenceEqual(attachments)) return;
-        shown = [.. attachments];
+        shown = attachments.ToArray();
         Children.Clear();
         foreach (var files in shown.Chunk(3))
         {
