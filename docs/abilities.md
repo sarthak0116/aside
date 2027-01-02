@@ -6,7 +6,7 @@ Claude cannot see or change your Mac by itself. When you ask for something it ca
 
 Before an ability is saved, Aside shows its name, what it can and cannot do, and its code. Nothing runs until you press Allow, or Cmd+Return. If Claude changes an ability, Aside asks again.
 
-Settings lists all abilities. Press Delete to remove one.
+Settings lists all abilities. Press Delete… to remove one.
 
 ## What an ability can use
 
