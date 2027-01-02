@@ -12,6 +12,7 @@ final class BoxController {
     private let state: BoxState
     private let typewriter = Typewriter()
     private lazy var steps = StepsController(state: state) { [weak self] in self?.show() }
+    private(set) lazy var tour = TourController(state: state) { [weak self] in self?.show() }
     private(set) lazy var peel = PeelController(state: state, chat: chat) { [weak self] in
         self?.chat.send($0, isFromButton: true)
         self?.show()
@@ -117,7 +118,7 @@ final class BoxController {
     }
 
     /// Every window that can show a part of the chat, or that the box is open.
-    var windows: [NSWindow] { [panel, steps.panel, state.tips.panel, menu.panel, note] + lens.windows + peel.windows }
+    var windows: [NSWindow] { [panel, steps.panel, tour.panel, state.tips.panel, menu.panel, note] + lens.windows + peel.windows }
 
     func apply(_ settings: AsideCore.Settings) {
         typewriter.isEnabled = settings.typingAnimation
@@ -202,11 +203,17 @@ final class BoxController {
         }
     }
 
-    /// Shows the box once after installing, because a menu bar icon alone is easy to miss.
+    /// Shows the tour once after installing, because a menu bar icon alone is easy to miss. The box comes after it.
     /// The shortcut is nil if macOS refused it.
     func introduce(shortcut: Shortcut?) {
         state.hint = shortcut.map { "Ask Claude… \($0.title) opens and hides Aside" }
-        show()
+        showTour(shortcut: shortcut)
+    }
+
+    func showTour(shortcut: Shortcut?) {
+        if !panel.isVisible { moveToActiveScreen() }
+        tour.open(at: panel.box, shortcut: shortcut)
+        panel.orderOut(nil)
     }
 
     func stop() { chat.stop(shownCount: typewriter.shownCount) }
@@ -312,6 +319,7 @@ final class BoxController {
         let missedAnswer = missedAnswer.isWaiting
         panel.open()
         steps.close()
+        tour.close()
         state.openCount += 1
         if missedAnswer, let text = Announcer.announcement(for: chat.turns.last, isAnswering: chat.isAnswering) {
             panel.announce(text)
@@ -383,7 +391,10 @@ final class BoxController {
         show()
     }
 
-    func hide() { panel.orderOut(nil) }
+    func hide() {
+        panel.orderOut(nil)
+        tour.close()
+    }
 
     func toggle() {
         if panel.isVisible, panel.isKeyWindow {
