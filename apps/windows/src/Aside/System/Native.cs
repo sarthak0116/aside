@@ -54,6 +54,65 @@ internal static class Native
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     public static extern bool Shell_NotifyIconW(uint action, ref NotifyIconData data);
 
+    [DllImport("user32.dll")]
+    private static extern nint GetDC(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(nint window, nint context);
+
+    [DllImport("gdi32.dll")]
+    private static extern nint CreateCompatibleDC(nint context);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(nint context);
+
+    [DllImport("gdi32.dll")]
+    private static extern nint CreateCompatibleBitmap(nint context, int width, int height);
+
+    [DllImport("gdi32.dll")]
+    private static extern nint SelectObject(nint context, nint item);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(nint item);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool BitBlt(nint target, int x, int y, int width, int height, nint source, int sourceX, int sourceY, uint operation);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetDIBits(nint context, nint bitmap, uint start, uint lines, byte[] pixels, ref BitmapInfo info, uint usage);
+
+    /// <summary>A part of the screen as rows of blue, green, red and alpha, from the top.</summary>
+    public static byte[] CaptureScreen(int x, int y, int width, int height)
+    {
+        const uint copy = 0x00CC0020;
+        var pixels = new byte[width * height * 4];
+        var screen = GetDC(0);
+        var memory = CreateCompatibleDC(screen);
+        var bitmap = CreateCompatibleBitmap(screen, width, height);
+        var old = SelectObject(memory, bitmap);
+        BitBlt(memory, 0, 0, width, height, screen, x, y, copy);
+        SelectObject(memory, old);
+        // A negative height puts the first row at the top.
+        var info = new BitmapInfo { Size = 40, Width = width, Height = -height, Planes = 1, BitCount = 32 };
+        GetDIBits(memory, bitmap, 0, (uint)height, pixels, ref info, 0);
+        DeleteObject(bitmap);
+        DeleteDC(memory);
+        ReleaseDC(0, screen);
+        // GDI does not know about transparency and leaves it at zero.
+        for (var index = 3; index < pixels.Length; index += 4) pixels[index] = 255;
+        return pixels;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfo
+    {
+        public int Size, Width, Height;
+        public short Planes, BitCount;
+        public int Compression, ImageSize, XPixelsPerMeter, YPixelsPerMeter, ColorsUsed, ColorsImportant;
+        /// <summary>The start of a list of colours, which GDI may write to.</summary>
+        public int Color;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct Point
     {

@@ -51,6 +51,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
         trayIcon = new TrayIcon(box.Handle, box.Toggle,
         [
             ("Open Aside", box.ShowBox),
+            ("Ask about a screenshot", box.TakeScreenshot),
             ("New chat", () => { chat.StartNewChat(); box.ShowBox(); }),
             ("Quit", () =>
             {

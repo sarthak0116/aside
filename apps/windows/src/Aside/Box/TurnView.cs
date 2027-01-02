@@ -31,6 +31,9 @@ internal sealed partial class TurnView : StackPanel
             Style = Look.Card, Padding = new Thickness(11, 7, 11, 7), HorizontalAlignment = HorizontalAlignment.Right, MaxWidth = 480,
             Child = new TextBlock { Text = turn.Question, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
         });
+        var files = new AttachmentsView { HorizontalAlignment = HorizontalAlignment.Right };
+        files.Show(turn.Attachments);
+        if (turn.Attachments.Count > 0) Children.Insert(0, files);
         Children.Add(answer);
         Children.Add(statusRow);
         Children.Add(info);

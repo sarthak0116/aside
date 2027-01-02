@@ -121,6 +121,46 @@ public sealed class ChatTests : IDisposable
     }
 
     [Fact]
+    public void SendsFilesWithTheQuestionAndAgainWithRetry()
+    {
+        chat.Add(Attachment.FromText("a.cs", "class A;"u8.ToArray()));
+        chat.Add(Attachment.FromImage(null, [1], "image/png"));
+        Assert.Equal("document a.cs text/plain, image  image/png", Ask("which files").Answer);
+        Assert.Empty(chat.Attachments);
+        chat.Retry();
+        WaitFor(() => !chat.IsAnswering);
+        Assert.Equal("document a.cs text/plain, image  image/png", chat.Turns[0].Answer);
+        Assert.Equal("", Ask("which files").Answer);
+    }
+
+    [Fact]
+    public void RefusesFilesThatDoNotFit()
+    {
+        static string ReasonOf(Action add) => Assert.Throws<Refusal>(add).Message;
+        Attachment big = Attachment.FromText("big.txt", [.. Enumerable.Repeat((byte)'a', 60_000)]);
+        chat.Add(big);
+        Assert.Equal($"big.txt doesn't fit. All files together can have up to {100_000:N0} characters.", ReasonOf(() => chat.Add(big)));
+        chat.Add(Attachment.FromPdf("a.pdf", [1], 60));
+        Assert.Equal("a.pdf doesn't fit. All files together can have up to 100 pages.", ReasonOf(() => chat.Add(Attachment.FromPdf("a.pdf", [1], 41))));
+        foreach (var _ in Enumerable.Range(0, 3)) chat.Add(Attachment.FromImage(null, [1], "image/png"));
+        Assert.Equal("Only 5 files fit in one question.", ReasonOf(() => chat.Add(Attachment.FromImage(null, [1], "image/png"))));
+        chat.Remove(big);
+        Assert.Equal(4, chat.Attachments.Count);
+        chat.StartNewChat();
+        Assert.Empty(chat.Attachments);
+    }
+
+    [Fact]
+    public void ReminderHasTextFilesAndNamesTheOthers()
+    {
+        var turn = new Turn("what?", [Attachment.FromText("a.txt", "inside"u8.ToArray()), Attachment.FromImage(null, [1], "image/png")]) { Answer = "that" };
+        Assert.Contains(
+            "Me: (I sent this with files that are no longer available: an image.) I added the file a.txt:\n\n<file>\ninside\n</file>\n\nwhat?\n\nYou: that",
+            Chat.Reminder([turn]));
+        Assert.Contains("no longer available: a.txt, an image.) what?", Chat.Reminder([turn], limit: 110));
+    }
+
+    [Fact]
     public void ChangesTheModelDuringAChat()
     {
         Assert.Equal("sonnet", Ask("which model").Answer);
